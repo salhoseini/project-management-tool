@@ -26,7 +26,19 @@ export class Registry {
   }
 
   add(project: RegisteredProject): void {
-    const projects = [...this.list(), project];
+    this.#save([...this.list(), project]);
+  }
+
+  /** Returns whether the project was in the list. */
+  remove(id: string): boolean {
+    const projects = this.list();
+    const remaining = projects.filter((project) => project.id !== id);
+    if (remaining.length === projects.length) return false;
+    this.#save(remaining);
+    return true;
+  }
+
+  #save(projects: RegisteredProject[]): void {
     mkdirSync(this.#dir, { recursive: true });
     // Write then rename, so a crash can't leave a half-written list.
     const temporary = `${this.#file}.tmp`;

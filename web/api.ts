@@ -15,3 +15,5 @@ export const createProject = (project: NewProject) =>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(project),
   });
+
+export const removeProject = (id: string) => request<null>(`/api/projects/${id}`, { method: 'DELETE' });

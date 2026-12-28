@@ -32,11 +32,19 @@ export function App() {
     select(project.id);
   }
 
+  function handleRemoved(id: string) {
+    const remaining = (projects ?? []).filter((project) => project.id !== id);
+    setProjects(remaining);
+    setSelectedId(remaining[0]?.id ?? null);
+  }
+
   function renderMain() {
     if (error) return <p className="error" role="alert">{error}</p>;
     if (!projects) return null;
     if (creating) return <NewProjectForm onCreated={handleCreated} onCancel={() => setCreating(false)} />;
-    if (selected) return <ProjectDetails project={selected} />;
+    if (selected) {
+      return <ProjectDetails key={selected.id} project={selected} onRemoved={() => handleRemoved(selected.id)} />;
+    }
     return <p className="muted">No projects yet. Use the + button to add your first one.</p>;
   }
 

@@ -92,3 +92,17 @@ textarea { resize: vertical; }
 ::placeholder, .muted { color: var(--muted); opacity: 1; }
 .error { color: var(--error); overflow-wrap: anywhere; }
 .actions { display: flex; gap: 12px; }
+.actions.end { justify-content: flex-end; }
+.title { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+button.danger { color: var(--on-accent); background: var(--error); border-color: var(--error); }
+
+dialog {
+  width: min(480px, calc(100vw - 32px));
+  padding: 24px;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop { background: rgb(0 0 0 / 50%); }

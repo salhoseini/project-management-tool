@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository.
 
 A local web app for managing the user's personal projects, geared for AI-assisted work. The central idea is that AI coding agents such as Claude Code work on tasks alongside the user: they can read, claim and update them.
 
-**Status:** Window 1 (list, view and create projects) is built. Windows 2 to 4 (backlog, Kanban, issue details) are not started. The mockups are in `Docs/`; build only the window the user asks for.
+**Status:** Window 1 (list, view, create and remove projects) is built. Windows 2 to 4 (backlog, Kanban, issue details) are not started. The mockups are in `Docs/`; build only the window the user asks for.
 
 ## Commands
 
@@ -24,7 +24,7 @@ Node runs the server's TypeScript directly, without a build step. Imports theref
 
 ## How projects are stored
 
-Creating a project adds this to the root of the user's repository:
+Creating a project adds this to the root of the user's repository (`server/projects.ts` and `server/claude.ts`):
 
 ```
 ProjectManagement/
@@ -32,12 +32,18 @@ ProjectManagement/
     Open/
     In_Progress/
     Done/
-  instruction.md    copy of server/templates/instruction.md
+  Instruction.md    copy of server/templates/Instruction.md
   Project.md        baseline branch and optional description
+.claude/
+  agents/reviewer.md
+  skills/new-feature/SKILL.md
+  skills/gate/SKILL.md
+AGENTS.md           only if missing; holds the build and test commands the gate skill runs
+CLAUDE.md           only if missing here and in .claude/; imports AGENTS.md
 ```
 
 - `Project.md` is the source of truth for the baseline and description. Its format follows `Docs/Examples/example-project.md`, with an optional `## Description` section that must stay last.
-- To change the `instruction.md` that new projects get, edit `server/templates/instruction.md`. `Docs/Examples/example-instruction.md` is only the example it came from, and existing projects keep their copy.
+- The agent, skills and `Instruction.md` are copied from `server/templates/`. Edit the templates to change what new projects get. `Docs/Examples/example-instruction.md` is only the example it came from, and existing projects keep their copy.
 - `data/projects.json` (gitignored) only lists each project's id, name and path. Set `PMT_DATA_DIR` to use another folder, for example when trying the app out without touching the user's list.
 
 ## Decisions
@@ -45,7 +51,9 @@ ProjectManagement/
 - **Users:** a single user, with no login. The server must only listen on 127.0.0.1.
 - **Storage:** files, no database. If one becomes necessary, use SQLite.
 - **Git checks:** a project can only be created at the root of a Git repository, with a baseline branch that exists locally.
-- **Existing files:** never overwrite an existing `ProjectManagement` folder.
+- **Existing files:** never overwrite a file in the user's repository. Creation stops with an error, changing nothing, if `ProjectManagement`, the reviewer agent or either skill already exists. If a later step fails, `Scaffold` removes only what it created.
+- **Removing a project:** only takes it off the tool's list. Never delete files from the user's repository.
+- **Coding assistants:** Claude Code only for now.
 - **AI scope for the first version:** agents working on tasks. Built-in AI planning and tracking of agent sessions or cost are not in scope.
 
 ## Open questions

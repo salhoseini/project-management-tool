@@ -1,9 +1,21 @@
+import { useState } from 'react';
 import type { Project } from '../shared/types.ts';
+import { RemoveProjectDialog } from './RemoveProjectDialog.tsx';
 
-export function ProjectDetails({ project }: { project: Project }) {
+interface Props {
+  project: Project;
+  onRemoved: () => void;
+}
+
+export function ProjectDetails({ project, onRemoved }: Props) {
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false);
+
   return (
     <article className="stack">
-      <h2>{project.name}</h2>
+      <div className="title">
+        <h2>{project.name}</h2>
+        <button type="button" onClick={() => setConfirmingRemoval(true)}>Remove</button>
+      </div>
       {project.problem && <p className="error" role="alert">{project.problem}</p>}
       <section className="field">
         <h3>Project path</h3>
@@ -19,6 +31,9 @@ export function ProjectDetails({ project }: { project: Project }) {
           {project.description || <span className="muted">No description</span>}
         </p>
       </section>
+      {confirmingRemoval && (
+        <RemoveProjectDialog project={project} onRemoved={onRemoved} onClose={() => setConfirmingRemoval(false)} />
+      )}
     </article>
   );
 }

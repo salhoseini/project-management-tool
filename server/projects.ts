@@ -1,16 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 import type { NewProject, Project } from '../shared/types.ts';
+import { addClaudeSetup, assertNoClaudeConflicts } from './claude.ts';
 import { UserError } from './errors.ts';
 import { assertBranchExists, assertRepositoryRoot } from './git.ts';
 import { parseProjectFile, renderProjectFile } from './projectFile.ts';
 import type { RegisteredProject, Registry } from './registry.ts';
+import { Scaffold } from './scaffold.ts';
 
 const FOLDER = 'ProjectManagement';
-/** Subfolders of Features, one per stage. instruction.md refers to them by name. */
+/** Subfolders of Features, one per stage. Instruction.md refers to them by name. */
 const FEATURE_STAGES = ['Open', 'In_Progress', 'Done'];
-const INSTRUCTION_TEMPLATE = join(import.meta.dirname, 'templates', 'instruction.md');
 
 export function listProjects(registry: Registry): Promise<Project[]> {
   return Promise.all(registry.list().map(readProject));
@@ -42,24 +44,21 @@ export async function createProject(registry: Registry, input: NewProject): Prom
   await assertBranchExists(path, baseline);
 
   const folder = join(path, FOLDER);
-  try {
-    await mkdir(folder);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-    throw new UserError(`${folder} already exists. Nothing was changed.`, 409);
-  }
+  if (existsSync(folder)) throw new UserError(`${folder} already exists. Nothing was changed.`, 409);
+  assertNoClaudeConflicts(path);
 
   const registered = { id: randomUUID(), name, path };
+  const scaffold = new Scaffold();
   try {
-    for (const stage of FEATURE_STAGES) {
-      await mkdir(join(folder, 'Features', stage), { recursive: true });
-    }
-    await copyFile(INSTRUCTION_TEMPLATE, join(folder, 'instruction.md'));
-    await writeFile(join(folder, 'Project.md'), renderProjectFile(baseline, description));
+    await scaffold.folder(folder);
+    await scaffold.folder(join(folder, 'Features'));
+    for (const stage of FEATURE_STAGES) await scaffold.folder(join(folder, 'Features', stage));
+    await scaffold.template('Instruction.md', join(folder, 'Instruction.md'));
+    await scaffold.file(join(folder, 'Project.md'), renderProjectFile(baseline, description));
+    await addClaudeSetup(scaffold, path, name);
     registry.add(registered);
   } catch (error) {
-    // Safe to delete: the mkdir above only succeeds if this call created the folder.
-    await rm(folder, { recursive: true, force: true });
+    await scaffold.undo();
     throw error;
   }
   return { ...registered, baseline, description };

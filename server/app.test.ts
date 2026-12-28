@@ -35,16 +35,18 @@ const create = (overrides = {}) =>
     payload: { name: 'Mine', path: repo, baseline: 'custom-baseline', description: '', ...overrides },
   });
 const list = async () => (await app.inject('/api/projects')).json();
+const inRepo = (...parts: string[]) => join(repo, ...parts);
+const read = (...parts: string[]) => readFileSync(inRepo(...parts), 'utf8');
+const template = (name: string) => readFileSync(join(import.meta.dirname, 'templates', name), 'utf8');
 const managed = (...parts: string[]) => join(repo, 'ProjectManagement', ...parts);
 
 test('creates the folder structure, with Project.md matching the example', async () => {
   const response = await create();
   expect(response.statusCode).toBe(201);
-  expect(readdirSync(managed()).sort()).toEqual(['Features', 'Project.md', 'instruction.md']);
+  expect(readdirSync(managed()).sort()).toEqual(['Features', 'Instruction.md', 'Project.md']);
   expect(readdirSync(managed('Features')).sort()).toEqual(['Done', 'In_Progress', 'Open']);
-  const template = readFileSync(join(import.meta.dirname, 'templates/instruction.md'), 'utf8');
-  expect(template).toContain('# Features');
-  expect(readFileSync(managed('instruction.md'), 'utf8')).toBe(template);
+  expect(template('Instruction.md')).toContain('# Features');
+  expect(read('ProjectManagement', 'Instruction.md')).toBe(template('Instruction.md'));
   const example = readFileSync(join(import.meta.dirname, '../Docs/Examples/example-project.md'), 'utf8');
   expect(readFileSync(managed('Project.md'), 'utf8').trim()).toBe(example.replaceAll('\r\n', '\n').trim());
 });
@@ -108,8 +110,79 @@ test('rejects a path that is already a project', async () => {
   expect(response.json().message).toContain('"Mine"');
 });
 
-test('removes the folder again if the project list cannot be saved', async () => {
+test('removes only what it created if the project list cannot be saved', async () => {
   writeFileSync(dataDir, 'a file where the data folder should be');
+  mkdirSync(inRepo('.claude', 'skills'), { recursive: true });
+  writeFileSync(inRepo('.claude', 'settings.json'), '{}');
   expect((await create()).statusCode).toBe(500);
-  expect(existsSync(managed())).toBe(false);
+  expect(readdirSync(repo).sort()).toEqual(['.claude', '.git']);
+  expect(readdirSync(inRepo('.claude')).sort()).toEqual(['settings.json', 'skills']);
+  expect(readdirSync(inRepo('.claude', 'skills'))).toEqual([]);
+});
+
+test('adds the reviewer agent and the skills', async () => {
+  await create();
+  expect(read('.claude/agents/reviewer.md')).toBe(template('reviewer.md'));
+  expect(read('.claude/skills/new-feature/SKILL.md')).toBe(template('new-feature-skill.md'));
+  expect(read('.claude/skills/gate/SKILL.md')).toBe(template('gate-skill.md'));
+});
+
+test('initializes Claude in a project that does not use it', async () => {
+  await create();
+  expect(read('CLAUDE.md')).toBe('@AGENTS.md\n');
+  expect(read('AGENTS.md')).toContain('# Mine\n');
+  expect(read('AGENTS.md')).toContain('\n\n## Build and test\n\n- Build: not set\n- Test: not set\n');
+  expect(read('AGENTS.md')).toContain('ProjectManagement/Instruction.md');
+});
+
+test.each(['CLAUDE.md', '.claude/CLAUDE.md'])('leaves an existing %s alone and adds an AGENTS.md with only the build commands', async (file) => {
+  mkdirSync(inRepo('.claude'));
+  writeFileSync(inRepo(file), 'my rules');
+  await create();
+  expect(read(file)).toBe('my rules');
+  expect(read('AGENTS.md')).toBe('## Build and test\n\n- Build: not set\n- Test: not set\n');
+  expect(existsSync(inRepo('CLAUDE.md'))).toBe(file === 'CLAUDE.md');
+});
+
+test('imports an existing AGENTS.md without changing it', async () => {
+  writeFileSync(inRepo('AGENTS.md'), 'my rules');
+  await create();
+  expect(read('AGENTS.md')).toBe('my rules');
+  expect(read('CLAUDE.md')).toBe('@AGENTS.md\n');
+});
+
+test('keeps other agents and skills', async () => {
+  mkdirSync(inRepo('.claude', 'agents'), { recursive: true });
+  writeFileSync(inRepo('.claude', 'agents', 'other.md'), 'other');
+  expect((await create()).statusCode).toBe(201);
+  expect(readdirSync(inRepo('.claude', 'agents')).sort()).toEqual(['other.md', 'reviewer.md']);
+});
+
+test.each(['agents/reviewer.md', 'skills/new-feature/SKILL.md', 'skills/gate/SKILL.md'])(
+  'stops without changes if .claude/%s exists',
+  async (file) => {
+    const existing = inRepo('.claude', file);
+    mkdirSync(join(existing, '..'), { recursive: true });
+    writeFileSync(existing, 'mine');
+    const response = await create();
+    expect(response.statusCode).toBe(409);
+    expect(response.json().message).toContain(join('.claude', file));
+    expect(readFileSync(existing, 'utf8')).toBe('mine');
+    expect(readdirSync(repo).sort()).toEqual(['.claude', '.git']);
+    expect(await list()).toEqual([]);
+  },
+);
+
+test('removes a project from the list without touching its files', async () => {
+  const { id } = (await create()).json();
+  const files = readdirSync(repo, { recursive: true });
+  expect((await app.inject({ method: 'DELETE', url: `/api/projects/${id}` })).statusCode).toBe(204);
+  expect(await list()).toEqual([]);
+  expect(readdirSync(repo, { recursive: true })).toEqual(files);
+});
+
+test('reports removing a project that is not in the list', async () => {
+  await create();
+  expect((await app.inject({ method: 'DELETE', url: '/api/projects/nope' })).statusCode).toBe(404);
+  expect(await list()).toHaveLength(1);
 });
