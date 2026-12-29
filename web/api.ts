@@ -1,4 +1,4 @@
-import type { NewProject, Project } from '../shared/types.ts';
+import type { NewProject, NewTicket, Project, Ticket } from '../shared/types.ts';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
@@ -9,11 +9,18 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const fetchProjects = () => request<Project[]>('/api/projects');
 
-export const createProject = (project: NewProject) =>
-  request<Project>('/api/projects', {
+const post = <T>(url: string, body: unknown) =>
+  request<T>(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(project),
+    body: JSON.stringify(body),
   });
 
+export const createProject = (project: NewProject) => post<Project>('/api/projects', project);
+
 export const removeProject = (id: string) => request<null>(`/api/projects/${id}`, { method: 'DELETE' });
+
+export const fetchBacklog = (projectId: string) => request<Ticket[]>(`/api/projects/${projectId}/backlog`);
+
+export const createTicket = (projectId: string, ticket: NewTicket) =>
+  post<Ticket>(`/api/projects/${projectId}/backlog`, ticket);

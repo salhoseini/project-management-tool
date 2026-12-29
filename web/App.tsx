@@ -2,25 +2,29 @@ import { useEffect, useState } from 'react';
 import type { Project } from '../shared/types.ts';
 import { fetchProjects } from './api.ts';
 import { NewProjectForm } from './NewProjectForm.tsx';
+import { NewTicketWindow } from './NewTicketWindow.tsx';
 import { ProjectDetails } from './ProjectDetails.tsx';
+import { ProjectWindow } from './ProjectWindow.tsx';
+import { useRoute } from './route.ts';
 
 export function App() {
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const { projectId: openId, creatingTicket } = useRoute();
 
   useEffect(() => {
-    fetchProjects().then(
-      (loaded) => {
-        setProjects(loaded);
-        setSelectedId(loaded[0]?.id ?? null);
-      },
-      (reason: Error) => setError(reason.message),
-    );
+    fetchProjects().then(setProjects, (reason: Error) => setError(reason.message));
   }, []);
 
-  const selected = projects?.find((project) => project.id === selectedId);
+  // Keep the open project selected for when the user returns to the list.
+  useEffect(() => {
+    if (openId) setSelectedId(openId);
+  }, [openId]);
+
+  const selected = projects?.find((project) => project.id === selectedId) ?? projects?.[0];
+  const opened = projects?.find((project) => project.id === openId);
 
   function select(id: string) {
     setSelectedId(id);
@@ -33,9 +37,8 @@ export function App() {
   }
 
   function handleRemoved(id: string) {
-    const remaining = (projects ?? []).filter((project) => project.id !== id);
-    setProjects(remaining);
-    setSelectedId(remaining[0]?.id ?? null);
+    setProjects((current) => (current ?? []).filter((project) => project.id !== id));
+    setSelectedId(null);
   }
 
   function renderMain() {
@@ -48,6 +51,9 @@ export function App() {
     return <p className="muted">No projects yet. Use the + button to add your first one.</p>;
   }
 
+  if (opened && creatingTicket) return <NewTicketWindow project={opened} />;
+  if (opened) return <ProjectWindow key={opened.id} project={opened} />;
+
   return (
     <div className="window">
       <nav className="sidebar" aria-labelledby="projects-heading">
@@ -57,7 +63,7 @@ export function App() {
             <li key={project.id}>
               <button
                 type="button"
-                aria-current={!creating && project.id === selectedId ? 'true' : undefined}
+                aria-current={!creating && project.id === selected?.id ? 'true' : undefined}
                 onClick={() => select(project.id)}
               >
                 {project.name}

@@ -96,6 +96,43 @@ textarea { resize: vertical; }
 .title { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
 button.danger { color: var(--on-accent); background: var(--error); border-color: var(--error); }
 
+.project-window { display: grid; grid-template-rows: 56px 1fr; height: 100vh; }
+.project-window > header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 24px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.project-window h1 { overflow: hidden; font-size: 1.1rem; text-overflow: ellipsis; white-space: nowrap; }
+.project-window > main { grid-area: auto; }
+
+.tabs { display: flex; gap: 4px; }
+.tabs button { margin-bottom: -1px; border-radius: 6px 6px 0 0; }
+.tabs button[aria-selected='true'] { font-weight: 600; background: var(--bg); border-bottom-color: var(--bg); }
+.tab-panel { min-height: 320px; padding: 20px; border: 1px solid var(--line); border-radius: 0 6px 6px 6px; }
+
+.backlog { display: flex; align-items: start; justify-content: space-between; gap: 20px; }
+.tickets { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; counter-reset: ticket; }
+.tickets li {
+  display: flex;
+  gap: 12px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--line);
+  counter-increment: ticket;
+}
+.tickets li::before { content: counter(ticket) '.'; min-width: 1.5em; color: var(--muted); }
+.tickets .ticket-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.badge { align-self: center; padding: 0 8px; font-size: 0.8rem; border: 1px solid var(--line); border-radius: 999px; }
+
+.ticket-form { display: grid; grid-template-columns: minmax(0, 760px) 200px; gap: 32px; align-items: start; }
+.ticket-side { display: grid; gap: 20px; padding: 20px; border: 1px solid var(--line); border-radius: 6px; }
+.ticket-side h2 { font-size: inherit; }
+.ticket-side .status { font-size: 1rem; font-weight: 400; }
+.ticket-side .hint { margin-top: -14px; font-size: 0.85rem; }
+
 dialog {
   width: min(480px, calc(100vw - 32px));
   padding: 24px;

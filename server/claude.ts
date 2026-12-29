@@ -4,7 +4,7 @@ import { UserError } from './errors.ts';
 import type { Scaffold } from './scaffold.ts';
 
 const REVIEWER = join('.claude', 'agents', 'reviewer.md');
-const SKILLS = ['new-feature', 'gate'];
+const SKILLS = ['prepare-feature', 'new-feature', 'gate'];
 /** The gate skill looks these commands up by heading, and fills them in if they are not set. */
 const BUILD_AND_TEST = `## Build and test
 

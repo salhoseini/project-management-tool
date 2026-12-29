@@ -44,7 +44,7 @@ test('creates the folder structure, with Project.md matching the example', async
   const response = await create();
   expect(response.statusCode).toBe(201);
   expect(readdirSync(managed()).sort()).toEqual(['Features', 'Instruction.md', 'Project.md']);
-  expect(readdirSync(managed('Features')).sort()).toEqual(['Done', 'In_Progress', 'Open']);
+  expect(readdirSync(managed('Features')).sort()).toEqual(['Done', 'Draft', 'In_Progress', 'Open']);
   expect(template('Instruction.md')).toContain('# Features');
   expect(read('ProjectManagement', 'Instruction.md')).toBe(template('Instruction.md'));
   const example = readFileSync(join(import.meta.dirname, '../Docs/Examples/example-project.md'), 'utf8');
@@ -123,6 +123,7 @@ test('removes only what it created if the project list cannot be saved', async (
 test('adds the reviewer agent and the skills', async () => {
   await create();
   expect(read('.claude/agents/reviewer.md')).toBe(template('reviewer.md'));
+  expect(read('.claude/skills/prepare-feature/SKILL.md')).toBe(template('prepare-feature-skill.md'));
   expect(read('.claude/skills/new-feature/SKILL.md')).toBe(template('new-feature-skill.md'));
   expect(read('.claude/skills/gate/SKILL.md')).toBe(template('gate-skill.md'));
 });
@@ -158,7 +159,7 @@ test('keeps other agents and skills', async () => {
   expect(readdirSync(inRepo('.claude', 'agents')).sort()).toEqual(['other.md', 'reviewer.md']);
 });
 
-test.each(['agents/reviewer.md', 'skills/new-feature/SKILL.md', 'skills/gate/SKILL.md'])(
+test.each(['agents/reviewer.md', 'skills/prepare-feature/SKILL.md', 'skills/new-feature/SKILL.md', 'skills/gate/SKILL.md'])(
   'stops without changes if .claude/%s exists',
   async (file) => {
     const existing = inRepo('.claude', file);
@@ -185,4 +186,103 @@ test('reports removing a project that is not in the list', async () => {
   await create();
   expect((await app.inject({ method: 'DELETE', url: '/api/projects/nope' })).statusCode).toBe(404);
   expect(await list()).toHaveLength(1);
+});
+
+const backlog = async () => {
+  const [{ id }] = await list();
+  return app.inject(`/api/projects/${id}/backlog`);
+};
+
+test('lists draft and open feature files by priority', async () => {
+  await create();
+  expect((await backlog()).json()).toEqual([]);
+  for (const file of ['feature_ledge_climb_10.md', 'feature_jump_2.md', 'notes.md', 'image.png']) {
+    writeFileSync(managed('Features', 'Open', file), '');
+  }
+  writeFileSync(managed('Features', 'Draft', 'feature_dash_2.md'), '');
+  writeFileSync(managed('Features', 'Done', 'feature_old_0.md'), '');
+  expect((await backlog()).json()).toEqual([
+    { file: 'feature_dash_2.md', stage: 'Draft', title: 'dash', priority: 2 },
+    { file: 'feature_jump_2.md', stage: 'Open', title: 'jump', priority: 2 },
+    { file: 'feature_ledge_climb_10.md', stage: 'Open', title: 'ledge climb', priority: 10 },
+    { file: 'notes.md', stage: 'Open', title: 'notes', priority: null },
+  ]);
+});
+
+test('has an empty backlog without a Features folder, but reports a missing project', async () => {
+  await create();
+  rmSync(managed('Features'), { recursive: true });
+  expect((await backlog()).json()).toEqual([]);
+  rmSync(managed(), { recursive: true });
+  expect((await backlog()).statusCode).toBe(404);
+  expect((await app.inject('/api/projects/nope/backlog')).statusCode).toBe(404);
+});
+
+const example = (name: string) =>
+  readFileSync(join(import.meta.dirname, '../Docs/Examples', name), 'utf8').replaceAll('\r\n', '\n').trim();
+const createTicket = async (overrides = {}) => {
+  const [{ id }] = await list();
+  const payload = { title: 'Dash', description: 'Move fast', priority: 1, ...overrides };
+  return app.inject({ method: 'POST', url: `/api/projects/${id}/backlog`, payload });
+};
+const draftFile = (file: string) => read('ProjectManagement', 'Features', 'Draft', file);
+
+test('creates a draft with only a description', async () => {
+  await create();
+  expect((await createTicket()).statusCode).toBe(201);
+  expect(draftFile('feature_Dash_1.md')).toBe('---\ndescription: Move fast\n---\n');
+  expect(readdirSync(managed('Features', 'Open'))).toEqual([]);
+});
+
+test('creates a feature file with tasks, matching the example, and lists it', async () => {
+  await create();
+  const text = example('example-feature.md');
+  const response = await createTicket({
+    title: "The player's Movement System: v1.2!",
+    description: /^description: (.+)$/m.exec(text)![1],
+    tasks: text.split('## Tasks\n\n')[1].split('\n'),
+    priority: 0,
+  });
+  const ticket = { file: 'feature_The_players_Movement_System_v1_2_0.md', stage: 'Draft', title: 'The players Movement System v1 2', priority: 0 };
+  expect(response.statusCode).toBe(201);
+  expect(response.json()).toEqual(ticket);
+  expect(draftFile(ticket.file).trim()).toBe(text);
+  expect((await backlog()).json()).toEqual([ticket]);
+});
+
+test('writes the expected behaviour, and descriptions that plain YAML cannot hold', async () => {
+  await create();
+  await createTicket({ description: 'Goal: dash\r\n\r\n---\nMore', tasks: ['- One', '', '  * Two '], expectedBehaviour: 'It dashes.\n' });
+  expect(draftFile('feature_Dash_1.md')).toBe(
+    '---\ndescription: |-\n  Goal: dash\n\n  ---\n  More\n---\n\n## Tasks\n\n- One\n- Two\n\n## Expected Behaviour\n\nIt dashes.\n',
+  );
+});
+
+test('creates a ticket when a fresh clone lacks the Features folder', async () => {
+  await create();
+  rmSync(managed('Features'), { recursive: true });
+  expect((await createTicket()).statusCode).toBe(201);
+});
+
+test.each([
+  ['a title without letters or numbers', { title: '../..' }, 'title'],
+  ['a title that is too long', { title: 'x'.repeat(81) }, 'Shorten'],
+  ['a blank description', { description: ' ' }, 'description'],
+  ['a negative priority', { priority: -1 }, 'priority'],
+])('rejects a ticket with %s', async (_case, overrides, message) => {
+  await create();
+  const response = await createTicket(overrides);
+  expect(response.statusCode).toBe(400);
+  expect(response.json().message).toContain(message);
+  expect(readdirSync(managed('Features', 'Draft'))).toEqual([]);
+});
+
+test('rejects a ticket whose name is used in any stage', async () => {
+  await create();
+  await createTicket({ description: 'first' });
+  expect((await createTicket({ title: 'dash' })).statusCode).toBe(409);
+  expect(draftFile('feature_Dash_1.md')).toContain('first');
+  mkdirSync(managed('Features', 'Done', 'feature_Jump_1'));
+  expect((await createTicket({ title: 'Jump' })).statusCode).toBe(409);
+  expect((await createTicket({ title: 'Jump', priority: 2 })).statusCode).toBe(201);
 });

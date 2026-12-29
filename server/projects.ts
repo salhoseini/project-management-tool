@@ -9,10 +9,9 @@ import { assertBranchExists, assertRepositoryRoot } from './git.ts';
 import { parseProjectFile, renderProjectFile } from './projectFile.ts';
 import type { RegisteredProject, Registry } from './registry.ts';
 import { Scaffold } from './scaffold.ts';
+import { FEATURE_STAGES } from './tickets.ts';
 
 const FOLDER = 'ProjectManagement';
-/** Subfolders of Features, one per stage. Instruction.md refers to them by name. */
-const FEATURE_STAGES = ['Open', 'In_Progress', 'Done'];
 
 export function listProjects(registry: Registry): Promise<Project[]> {
   return Promise.all(registry.list().map(readProject));
