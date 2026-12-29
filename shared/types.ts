@@ -19,13 +19,25 @@ export interface Project {
 /** The Features folders that make up the backlog. A draft has no task list yet. */
 export type BacklogStage = 'Draft' | 'Open';
 
+/** Draft: in Draft. Preparing: Claude is working out its tasks. Ready: in Open. */
+export type TicketStatus = 'Draft' | 'Preparing' | 'Ready';
+
 /** A feature file in one of the project's Features folders. */
 export interface Ticket {
   file: string;
   stage: BacklogStage;
+  status: TicketStatus;
   title: string;
   /** 0 is the highest. Null when the file name doesn't contain a priority. */
   priority: number | null;
+  /** Why the last attempt to prepare the ticket failed, or what Claude needs to know. */
+  problem?: string;
+}
+
+export interface TicketDetails extends Ticket {
+  description: string;
+  /** Everything in the file below the description, such as the tasks. */
+  body: string;
 }
 
 export interface NewTicket {
@@ -36,3 +48,5 @@ export interface NewTicket {
   tasks?: string[];
   expectedBehaviour?: string;
 }
+
+export type TicketEdit = Pick<NewTicket, 'title' | 'description' | 'priority'>;

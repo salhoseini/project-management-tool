@@ -115,23 +115,40 @@ button.danger { color: var(--on-accent); background: var(--error); border-color:
 
 .backlog { display: flex; align-items: start; justify-content: space-between; gap: 20px; }
 .tickets { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; counter-reset: ticket; }
-.tickets li {
+.tickets li { border-bottom: 1px solid var(--line); counter-increment: ticket; }
+.tickets li button {
   display: flex;
   gap: 12px;
+  width: 100%;
   padding: 10px 4px;
-  border-bottom: 1px solid var(--line);
-  counter-increment: ticket;
+  text-align: left;
+  background: none;
+  border: 0;
 }
-.tickets li::before { content: counter(ticket) '.'; min-width: 1.5em; color: var(--muted); }
+.tickets li button:hover { background: var(--panel); }
+.tickets li button::before { content: counter(ticket) '.'; min-width: 1.5em; color: var(--muted); }
 .tickets .ticket-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 .badge { align-self: center; padding: 0 8px; font-size: 0.8rem; border: 1px solid var(--line); border-radius: 999px; }
 
-.ticket-form { display: grid; grid-template-columns: minmax(0, 760px) 200px; gap: 32px; align-items: start; }
+.ticket { display: grid; grid-template-columns: minmax(0, 760px) 200px; gap: 32px; align-items: start; }
 .ticket-side { display: grid; gap: 20px; padding: 20px; border: 1px solid var(--line); border-radius: 6px; }
 .ticket-side h2 { font-size: inherit; }
 .ticket-side .status { font-size: 1rem; font-weight: 400; }
-.ticket-side .hint { margin-top: -14px; font-size: 0.85rem; }
+.ticket-side .hint { margin-top: -14px; }
+.hint { font-size: 0.85rem; }
+.prewrap { white-space: pre-wrap; }
+.notice {
+  max-width: 760px;
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 6px;
+}
 
 dialog {
   width: min(480px, calc(100vw - 32px));

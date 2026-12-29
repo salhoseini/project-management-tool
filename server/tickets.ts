@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { BacklogStage, NewTicket, Ticket } from '../shared/types.ts';
+import type { BacklogStage, NewTicket, Ticket, TicketDetails, TicketEdit } from '../shared/types.ts';
 import { UserError } from './errors.ts';
-import { renderFeatureFile } from './featureFile.ts';
+import { parseFeatureFile, renderFeatureFile, replaceDescription } from './featureFile.ts';
 
 /** Subfolders of Features, one per stage. Instruction.md refers to them by name. */
 export const FEATURE_STAGES = ['Draft', 'Open', 'In_Progress', 'Done'];
@@ -31,23 +31,19 @@ async function listStage(features: string, stage: BacklogStage): Promise<Ticket[
 
 /** Instruction.md names feature files feature_<title>_<priority>.md. Other names are listed as they are. */
 function parseTicket(file: string, stage: BacklogStage): Ticket {
+  const status = stage === 'Draft' ? 'Draft' : 'Ready';
   const match = /^feature_(.+)_(\d+)\.md$/i.exec(file);
   return match
-    ? { file, stage, title: match[1].replaceAll('_', ' '), priority: Number(match[2]) }
-    : { file, stage, title: file.replace(/\.md$/i, ''), priority: null };
+    ? { file, stage, status, title: match[1].replaceAll('_', ' '), priority: Number(match[2]) }
+    : { file, stage, status, title: file.replace(/\.md$/i, ''), priority: null };
 }
 
 /** Creates a feature file in Features/Draft, where the agent in the user's project picks it up. */
 export async function createTicket(projectPath: string, input: NewTicket): Promise<Ticket> {
-  const title = fileNameTitle(input.title);
-  const description = cleanText(input.description);
+  const { name, description } = checkInput(input);
   const tasks = input.tasks?.map((task) => task.trim().replace(/^[-*](\s+|$)/, '')).filter(Boolean);
-  if (!title) throw new UserError('Enter a title that contains letters or numbers.');
-  if (title.length > MAX_TITLE_LENGTH) throw new UserError(`Shorten the title to ${MAX_TITLE_LENGTH} characters or fewer.`);
-  if (!description) throw new UserError('Enter a description.');
 
   const features = featuresFolder(projectPath);
-  const name = `feature_${title}_${input.priority}`;
   await assertNameUnused(features, name);
 
   const drafts = join(features, 'Draft');
@@ -58,13 +54,50 @@ export async function createTicket(projectPath: string, input: NewTicket): Promi
   return parseTicket(`${name}.md`, 'Draft');
 }
 
-/** The feature's branch is named after its file, so a name can't be reused even once the feature has moved on. */
-async function assertNameUnused(features: string, name: string): Promise<void> {
+/** Reads a ticket in Draft or Open. */
+export async function findTicket(projectPath: string, file: string): Promise<TicketDetails> {
+  const features = featuresFolder(projectPath);
+  for (const stage of BACKLOG_STAGES) {
+    // Only accept names that are in the folder, so that a request can't reach files elsewhere.
+    const ticket = (await listStage(features, stage)).find((candidate) => candidate.file === file);
+    if (ticket) return { ...ticket, ...parseFeatureFile(await readFile(join(features, stage, file), 'utf8')) };
+  }
+  throw new UserError('This ticket is no longer in the backlog.', 404);
+}
+
+/** Saves changes to a draft, renaming its file if the title or priority changed. */
+export async function updateDraft(projectPath: string, file: string, input: TicketEdit): Promise<Ticket> {
+  const { name, description } = checkInput(input);
+  const features = featuresFolder(projectPath);
+  const drafts = join(features, 'Draft');
+  await assertNameUnused(features, name, file);
+
+  const path = join(drafts, file);
+  await writeFile(path, replaceDescription(await readFile(path, 'utf8'), description));
+  if (file !== `${name}.md`) await rename(path, join(drafts, `${name}.md`));
+  return parseTicket(`${name}.md`, 'Draft');
+}
+
+function checkInput(input: TicketEdit): { name: string; description: string } {
+  const title = fileNameTitle(input.title);
+  const description = cleanText(input.description);
+  if (!title) throw new UserError('Enter a title that contains letters or numbers.');
+  if (title.length > MAX_TITLE_LENGTH) throw new UserError(`Shorten the title to ${MAX_TITLE_LENGTH} characters or fewer.`);
+  if (!description) throw new UserError('Enter a description.');
+  return { name: `feature_${title}_${input.priority}`, description };
+}
+
+/**
+ * The feature's branch is named after its file, so a name can't be reused even once the feature has
+ * moved on. `ownDraft` is the file being renamed, which may keep its name.
+ */
+async function assertNameUnused(features: string, name: string, ownDraft?: string): Promise<void> {
   for (const stage of FEATURE_STAGES) {
     const folder = join(features, stage);
     if (!existsSync(folder)) continue;
     // Draft and open features are files; later stages keep it in a folder of the same name.
-    const names = (await readdir(folder)).map((entry) => entry.replace(/\.md$/i, '').toLowerCase());
+    const entries = (await readdir(folder)).filter((entry) => stage !== 'Draft' || entry !== ownDraft);
+    const names = entries.map((entry) => entry.replace(/\.md$/i, '').toLowerCase());
     if (names.includes(name.toLowerCase())) {
       throw new UserError(`${name} already exists in Features/${stage}. Choose another title or priority.`, 409);
     }

@@ -1,15 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import type { Ticket } from '../shared/types.ts';
 import { fetchBacklog } from './api.ts';
-import { openNewTicket } from './route.ts';
+import { openNewTicket, openTicket } from './route.ts';
+import { usePolling } from './usePolling.ts';
+
+const anyPreparing = (tickets: Ticket[]) => tickets.some((ticket) => ticket.status === 'Preparing');
 
 export function Backlog({ projectId }: { projectId: string }) {
-  const [tickets, setTickets] = useState<Ticket[] | null>(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    fetchBacklog(projectId).then(setTickets, (reason: Error) => setError(reason.message));
-  }, [projectId]);
+  const load = useCallback(() => fetchBacklog(projectId), [projectId]);
+  const { data: tickets, error } = usePolling(load, anyPreparing);
 
   function renderTickets() {
     if (error) return <p className="error" role="alert">{error}</p>;
@@ -19,9 +18,12 @@ export function Backlog({ projectId }: { projectId: string }) {
       <ol className="tickets">
         {tickets.map((ticket) => (
           <li key={`${ticket.stage}/${ticket.file}`}>
-            <span className="ticket-title">{ticket.title}</span>
-            {ticket.stage === 'Draft' && <span className="badge">Draft</span>}
-            <span className="muted">{ticket.priority === null ? 'No priority' : `Priority ${ticket.priority}`}</span>
+            <button type="button" onClick={() => openTicket(projectId, ticket.file)}>
+              <span className="ticket-title">{ticket.title}</span>
+              {ticket.problem && <span className="error">Needs attention</span>}
+              <span className="badge">{ticket.status}</span>
+              <span className="muted">{ticket.priority === null ? 'No priority' : `Priority ${ticket.priority}`}</span>
+            </button>
           </li>
         ))}
       </ol>

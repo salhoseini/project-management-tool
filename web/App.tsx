@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { Project } from '../shared/types.ts';
 import { fetchProjects } from './api.ts';
+import { ExistingTicket } from './ExistingTicket.tsx';
 import { NewProjectForm } from './NewProjectForm.tsx';
-import { NewTicketWindow } from './NewTicketWindow.tsx';
+import { NewTicket } from './NewTicket.tsx';
 import { ProjectDetails } from './ProjectDetails.tsx';
 import { ProjectWindow } from './ProjectWindow.tsx';
 import { useRoute } from './route.ts';
@@ -12,7 +13,7 @@ export function App() {
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const { projectId: openId, creatingTicket } = useRoute();
+  const { projectId: openId, creatingTicket, ticketFile } = useRoute();
 
   useEffect(() => {
     fetchProjects().then(setProjects, (reason: Error) => setError(reason.message));
@@ -51,7 +52,8 @@ export function App() {
     return <p className="muted">No projects yet. Use the + button to add your first one.</p>;
   }
 
-  if (opened && creatingTicket) return <NewTicketWindow project={opened} />;
+  if (opened && creatingTicket) return <NewTicket project={opened} />;
+  if (opened && ticketFile) return <ExistingTicket key={ticketFile} project={opened} file={ticketFile} />;
   if (opened) return <ProjectWindow key={opened.id} project={opened} />;
 
   return (

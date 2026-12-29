@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository.
 
 A local web app for managing the user's personal projects, geared for AI-assisted work. The central idea is that AI coding agents such as Claude Code work on tasks alongside the user: they can read, claim and update them.
 
-**Status:** Window 1 (list, view, create, remove and open projects) is built. Window 2 has the Backlog tab. The Kanban tab (Window 3) is a placeholder. Window 4 (issue details) can create tickets, but not yet show or edit existing ones. The mockups are in `Docs/`; build only the window the user asks for.
+**Status:** Window 1 (list, view, create, remove and open projects) is built. Window 2 has the Backlog tab. The Kanban tab (Window 3) is a placeholder. Window 4 (issue details) creates tickets, shows them, edits drafts and starts their preparation. The mockups are in `Docs/`; build only the window the user asks for.
 
 ## Commands
 
@@ -54,7 +54,9 @@ CLAUDE.md           only if missing here and in .claude/; imports AGENTS.md
 - **Storage:** files, no database. If one becomes necessary, use SQLite.
 - **Git checks:** a project can only be created at the root of a Git repository, with a baseline branch that exists locally.
 - **Existing files:** never overwrite a file in the user's repository. Creation stops with an error, changing nothing, if `ProjectManagement`, the reviewer agent or any of the skills already exists. If a later step fails, `Scaffold` removes only what it created.
-- **Tickets:** what the mockups call issues. Each is one feature file, named as described in `Instruction.md`. This tool creates it in `Features/Draft` with only a description. The user then runs `/prepare-feature` in their own project, where the agent adds `## Tasks` and `## Expected Behaviour` (format: `Docs/Examples/example-feature.md`) and moves the file to `Open`. Planning is deliberately separate from `/new-feature`, which implements only features in `Open`, so that the user can plan a sprint first. The backlog lists both folders by priority.
+- **Tickets:** what the mockups call issues. Each is one feature file, named as described in `Instruction.md`. This tool creates it in `Features/Draft` with only a description. `/prepare-feature`, started from the ticket or by the user in their own project, has the agent add `## Tasks` and `## Expected Behaviour` (format: `Docs/Examples/example-feature.md`) and move the file to `Open`. Planning is deliberately separate from `/new-feature`, which implements only features in `Open`, so that the user can plan a sprint first. The backlog lists both folders by priority.
+- **Ticket status:** Draft (file in `Draft`), Preparing (Claude is running) or Ready (file in `Open`). Only drafts can be edited, and an edit replaces only the description, keeping the rest of the file. A failed preparation leaves the ticket a draft and shows the reason. Running and failed preparations are only kept in memory.
+- **Running Claude:** `server/claudeCli.ts` runs Claude Code in the background with the user's own login. It must stay limited to reading the project, editing `Features/Draft` and `Features/Open`, and the one command that moves the draft. It finds Claude on the PATH or in the VS Code extension; `PMT_CLAUDE_PATH` overrides that. Tests replace it, so they never run Claude.
 - **Removing a project:** only takes it off the tool's list. Never delete files from the user's repository.
 - **Coding assistants:** Claude Code only for now.
 - **AI scope for the first version:** agents working on tasks. Built-in AI planning and tracking of agent sessions or cost are not in scope.
@@ -71,7 +73,7 @@ Other ideas that are not agreed yet are in `Docs/ideas.md`. Add new ones there.
 
 Ask the user before settling these:
 
-- How agents connect: HTTP API, MCP server or both. The planned approval step above depends on this.
+- How agents call this tool: HTTP API, MCP server or both. The planned approval step above depends on this.
 
 ## Working notes
 
