@@ -6,6 +6,7 @@ import { UserError } from './errors.ts';
 import { Preparations } from './preparations.ts';
 import { createProject, listProjects } from './projects.ts';
 import { type RegisteredProject, Registry } from './registry.ts';
+import { listOutdatedFiles } from './workflowFiles.ts';
 import { createTicket, findTicket, listBacklog, updateDraft } from './tickets.ts';
 
 const newProjectSchema = {
@@ -95,6 +96,9 @@ export function buildApp(dataDir: string, options: Options = {}): FastifyInstanc
     registry.remove(request.params.id);
     return reply.code(204).send();
   });
+
+  app.get<{ Params: { id: string } }>('/api/projects/:id/outdated-files', (request) =>
+    listOutdatedFiles(findProject(request.params.id).path));
 
   app.get<{ Params: { id: string } }>('/api/projects/:id/board', (request) => board.list(findProject(request.params.id).path));
 

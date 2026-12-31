@@ -153,8 +153,14 @@ test('locks a ticket while it is prepared, and marks it ready afterwards', async
   await create();
   await createTicket();
   let finish = () => {};
-  mockClaude(async (projectPath, file) => {
+  mockClaude(async ({ projectPath, name, permissions }) => {
+    const file = `${name}.md`;
     expect([projectPath, file]).toEqual([repo, DASH]);
+    expect(permissions.allow).toEqual([
+      'Edit(./ProjectManagement/Features/Draft/**)',
+      'Edit(./ProjectManagement/Features/Open/**)',
+      `Bash(mv "ProjectManagement/Features/Draft/${DASH}" "ProjectManagement/Features/Open/${DASH}")`,
+    ]);
     await new Promise<void>((resolve) => (finish = resolve));
     writeFileSync(managed('Features', 'Draft', file), '---\ndescription: Move fast\n---\n\n## Tasks\n\n- One\n');
     renameSync(managed('Features', 'Draft', file), managed('Features', 'Open', file));

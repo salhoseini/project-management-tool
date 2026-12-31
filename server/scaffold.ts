@@ -1,8 +1,8 @@
 import { constants } from 'node:fs';
 import { copyFile, mkdir, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { TEMPLATES } from './workflowFiles.ts';
 
-const TEMPLATES = join(import.meta.dirname, 'templates');
 
 /**
  * Adds files and folders to a user's repository, and can remove them again if a later step fails.

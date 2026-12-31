@@ -29,11 +29,27 @@ The user starts this with `/prepare-feature`, often for several features and lon
 A skill started with `--unattended` was started by the user's project management tool. Nobody is watching, so:
 - **Questions:** wherever this file or a skill says to ask, tell or wait for the user, stop instead. Leave the work, the files and the current branch as they are, and end with one short message that says what you need. The user's answer continues the same session; carry on from where you stopped.
 - **"Should fix" items:** don't stop for them and don't fix them. Collect them for the feature file (step 8 of the loop).
-- **Commands:** besides git, you can only run the commands under "Build and test" in `AGENTS.md`: Build, Test and Other. If Editor is set there, you can also open and close that editor, with the commands you were given for it. They are read from the baseline, so changing `AGENTS.md` on the feature branch doesn't allow more. If a command you need is refused, don't look for a way around it. Stop and name the exact command, so the user can add it to Other and commit that to the baseline.
+- **Preparing:** prepare only the feature you were given. If its description is too vague, leave it in `Draft` and end with what the user should add to it. Move it with exactly `mv "ProjectManagement/Features/Draft/<feature file name>.md" "ProjectManagement/Features/Open/<feature file name>.md"`; the `Open` folder exists.
+
+### What is allowed
+Everything that isn't allowed is refused without asking.
+- **The rules** are in `ProjectManagement/claude-permissions.json`: `prepare` for `/prepare-feature`, `implement` for `/new-feature` and `/rework-feature`. The tool replaces `{feature}` with the feature file name. Reading files in the project is always allowed.
+- **Build and test commands:** `implement` also allows the commands under "Build and test" in `AGENTS.md`: Build, Test and Other. A command that ends in `*` may be followed by anything.
+- Both files are read from the baseline, so changing them on a feature branch has no effect. (Preparing also works before the rules are committed there for the first time.) Don't try to change what you are allowed to do.
+- **Write commands plainly:** one per call, from the project root, as written in this file, without `cd`, command substitution or redirects. Pass commit messages with `-m`. Move and delete files with `git mv` and `git rm`, and create files with the Write tool.
+- **Applications:** close and open the ones that have the project open with the `project-apps` skill.
+- **If a command you need is refused,** don't look for a way around it. Stop and name the exact command, so the user can add it to Other in `AGENTS.md` and commit that to the baseline.
+
+### How the tool starts you
+The tool adds no instructions of its own. It runs Claude Code in the project root with a prompt and these options:
+- **Prompt:** `/prepare-feature <name> --unattended`, `/new-feature <name> --unattended`, or `/rework-feature <name> --unattended` followed by the user's feedback. To continue a run: "The user answers:" followed by the answer, or "Continue where you left off."
+- **Options:** `--permission-mode dontAsk --settings <the rules above> --setting-sources project --strict-mcp-config --output-format json`, `--tools` with Read, Grep, Glob, Edit, Write and Bash, plus Agent and Skill when implementing, and `--session-id` or `--resume` when implementing.
+- This uses the project's own Claude setup, but not the user's personal settings or any MCP servers.
+- A single command may take up to 2 hours, preparing up to 20 minutes and implementing up to 12 hours.
 
 ## Switching branches
 - Close any application that is causing tasks like (`git checkout`, `git switch`, and the checkouts inside the loop) to not be completed. Examples could be `.uasset`/`.umap` unreal engine project files that are open, so a switch can fail halfway and leave a mixed working tree.
-- While working on a feature, open and close the applications and tools mentioned above yourself whenever the work needs it (builds, branch switches, asset work); don't ask the user. Close it with a normal window close, never a forced kill. If you closed one that the user had open, open it again once the feature is finished. If it doesn't close (e.g. an unsaved-changes prompt), stop and tell the user instead of forcing it.
+- While working on a feature, open and close the applications and tools mentioned above yourself, with the `project-apps` skill, whenever the work needs it (builds, branch switches, asset work); don't ask the user. Close it with a normal window close, never a forced kill. If you closed one that the user had open, open it again once the feature is finished. If it doesn't close (e.g. an unsaved-changes prompt), stop and tell the user instead of forcing it.
 
 ## The loop
 1. **Base check.** The only uncommitted changes (`git status --porcelain -uall`) are files under `ProjectManagement/Features/Draft/` and `ProjectManagement/Features/Open/`, and no earlier feature is still waiting for the user's merge: `git branch --no-merged <baseline> --list "feature/*/main"` returns nothing. Otherwise stop and ask.
@@ -72,3 +88,5 @@ The user starts this with `/rework-feature` when a feature in `Done` that is not
 1. **Build:** If build pipeline is setup, build must pass with no errors.
 2. **Tests:** all automation tests pass, **including every earlier feature's tests** (regression).
 3. **Review:** the `reviewer` subagent (fresh context) approves the whole feature against `Expectations.md`.
+
+<!-- workflow version: 1 -->

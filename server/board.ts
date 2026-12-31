@@ -7,7 +7,7 @@ import { parseFeatureFile } from './featureFile.ts';
 import { git } from './git.ts';
 import { type Run, RunStore } from './runs.ts';
 import { byPriority, findTicket, listBacklog, parseName, setApproval } from './tickets.ts';
-import { assertSkill, readBaseline, readCommands, readEditor } from './workflow.ts';
+import { assertSkill, readBaseline, readImplementPermissions } from './workflow.ts';
 
 const RESTARTED = 'The tool was restarted during this run. Choose Continue to let Claude pick up where it left off.';
 
@@ -185,9 +185,7 @@ export class Board {
     const { projectPath, name, sessionId } = run;
     // Names are also used in branch names and in the commands Claude is allowed to run.
     if (!/^[\p{L}\p{M}\p{N}_-]+$/u.test(name)) throw new UserError('Rename the feature file so that it only has letters, numbers, _ and -.', 409);
-    const baseline = await readBaseline(projectPath);
-    const commands = await readCommands(projectPath, baseline);
-    const hasEditor = Boolean(await readEditor(projectPath, baseline));
+    const permissions = await readImplementPermissions(projectPath, name);
     const controller = new AbortController();
     this.#runs.save(run);
     this.#active.set(run, controller);
@@ -195,7 +193,7 @@ export class Board {
       run.pid = pid;
       this.#runs.save(run);
     };
-    void this.#implement({ projectPath, name, sessionId, resume, prompt, commands, hasEditor, signal: controller.signal, onStart })
+    void this.#implement({ projectPath, sessionId, resume, prompt, permissions, signal: controller.signal, onStart })
       .catch((error: Error) => error.message)
       .then((message) => this.#settle(run, controller.signal.aborted ? 'You stopped this run.' : message))
       .catch((error: Error) => {

@@ -47,8 +47,8 @@ function work(name: string, folder: 'In_Progress' | 'Done', change = 'dash'): vo
 }
 
 const finish = async () => {
-  mockImplementation(async ({ name }) => {
-    work(name, 'Done');
+  mockImplementation(async () => {
+    work(DASH, 'Done');
     return 'done';
   });
   await start();
@@ -58,7 +58,7 @@ const finish = async () => {
 beforeEach(async () => {
   git('checkout', 'custom-baseline');
   await create();
-  writeFileSync(inRepo('AGENTS.md'), '## Build and test\n\n- Build: none\n- Test: `npm test`\n- Other: `Unity.exe -quit *`, `npm ci`\n- Editor: `Unity.exe -projectPath game`\n');
+  writeFileSync(inRepo('AGENTS.md'), '## Build and test\n\n- Build: none\n- Test: `npm test`\n- Other: `Unity.exe -quit *`, `npm ci`\n');
   git('add', '-A');
   git('commit', '-m', 'setup');
   for (const name of [DASH, JUMP]) writeFileSync(managed('Features', 'Open', `${name}.md`), PLAN);
@@ -88,7 +88,12 @@ test('starts Claude with the commands of the baseline, and moves the card to Tes
     return 'done';
   });
   expect((await start()).statusCode).toBe(200);
-  expect(request).toMatchObject({ projectPath: repo, prompt: `/new-feature ${DASH} --unattended`, resume: false, commands: ['npm test', 'Unity.exe -quit *', 'npm ci'], hasEditor: true });
+  expect(request).toMatchObject({ projectPath: repo, prompt: `/new-feature ${DASH} --unattended`, resume: false });
+  const { allow, deny } = request!.permissions;
+  expect(allow).toContain(`Bash(git push origin feature/${DASH}/main)`);
+  expect(allow.slice(-5)).toEqual(['Bash(npm test)', 'Bash(npm test *)', 'Bash(Unity.exe -quit *)', 'Bash(npm ci)', 'Bash(npm ci *)']);
+  expect(deny).toContain('Edit(./ProjectManagement/claude-permissions.json)');
+  expect(JSON.stringify([allow, deny])).not.toContain('{feature}');
   expect((await card('GET', '')).json()).toMatchObject([{ name: DASH, stage: 'In_Progress', running: true }]);
   await approve(JUMP);
   expect((await start(JUMP)).json().message).toContain('"Dash" is still in progress');
@@ -223,8 +228,49 @@ test('does not start without a clean project, set commands or up-to-date skills'
   writeFileSync(inRepo('AGENTS.md'), '## Build and test\n\n- Build: none\n- Test: not set\n');
   git('commit', '-am', 'unset');
   await failsWith('Set the test command');
+  const permissions = readFileSync(managed('claude-permissions.json'), 'utf8');
+  writeFileSync(managed('claude-permissions.json'), '{ "implement": { "allow": "all" } }');
+  git('commit', '-am', 'broken');
+  await failsWith('is not valid');
+  git('rm', '-f', 'ProjectManagement/claude-permissions.json');
+  git('commit', '-m', 'removed');
+  await failsWith('was not found on custom-baseline');
+  writeFileSync(managed('claude-permissions.json'), permissions);
+  git('add', '-A', '--', 'ProjectManagement/claude-permissions.json');
+  git('commit', '-m', 'restored');
   writeFileSync(inRepo('.claude', 'skills', 'new-feature', 'SKILL.md'), 'old');
   await failsWith('too old');
+});
+
+test('uses the rules of the baseline, not those of the branch that is checked out', async () => {
+  await finish();
+  writeFileSync(managed('claude-permissions.json'), '{ "implement": { "allow": ["Bash(*)"], "deny": [] } }');
+  git('commit', '-am', 'more access');
+  let allow: string[] = [];
+  mockImplementation(async ({ permissions }) => {
+    allow = permissions.allow;
+    return '';
+  });
+  expect((await move(DASH, { to: 'In_Progress', feedback: 'x' })).statusCode).toBe(200);
+  expect(allow).toContain('Agent(reviewer)');
+  expect(allow).not.toContain('Bash(*)');
+});
+
+test('lists workflow files that are missing or behind on the baseline', async () => {
+  const [{ id }] = await list();
+  const outdated = async () => (await app.inject(`/api/projects/${id}/outdated-files`)).json();
+  expect(await outdated()).toEqual([]);
+  const gate = '.claude/skills/gate/SKILL.md';
+  writeFileSync(inRepo(gate), readFileSync(inRepo(gate), 'utf8').replace('# Gate', '# My gate'));
+  writeFileSync(managed('Instruction.md'), 'from before there were versions');
+  rmSync(inRepo('.claude', 'skills', 'project-apps'), { recursive: true });
+  git('add', '-A', '--', '.', ':!ProjectManagement/Features');
+  git('commit', '-m', 'old');
+  expect(await outdated()).toMatchObject([
+    { path: 'ProjectManagement/Instruction.md', missing: false },
+    { path: '.claude/skills/project-apps/SKILL.md', missing: true },
+    { path: '.claude/skills/project-apps/apps.ps1', missing: true },
+  ]);
 });
 
 test('refuses moves that are not possible, and requests through another domain', async () => {

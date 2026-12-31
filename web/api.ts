@@ -1,4 +1,4 @@
-import type { BoardMove, BoardTicket, BoardTicketDetails, NewProject, NewTicket, Project, Ticket, TicketDetails, TicketEdit } from '../shared/types.ts';
+import type { BoardMove, BoardTicket, BoardTicketDetails, NewProject, NewTicket, OutdatedFile, Project, Ticket, TicketDetails, TicketEdit } from '../shared/types.ts';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
@@ -40,6 +40,9 @@ export const replyToClaude = (projectId: string, name: string, message: string) 
 
 export const stopClaude = (projectId: string, name: string) =>
   request<null>(`${cardUrl(projectId, name)}/stop`, { method: 'POST' });
+
+export const fetchOutdatedFiles = (projectId: string) =>
+  request<OutdatedFile[]>(`/api/projects/${projectId}/outdated-files`);
 
 export const createTicket = (projectId: string, ticket: NewTicket) =>
   send<Ticket>('POST', `/api/projects/${projectId}/backlog`, ticket);

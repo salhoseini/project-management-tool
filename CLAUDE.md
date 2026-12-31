@@ -35,18 +35,20 @@ ProjectManagement/
     Done/
   Instruction.md    copy of server/templates/Instruction.md
   Project.md        baseline branch and optional description
+  claude-permissions.json   what Claude may do when this tool starts it
 .claude/
   agents/reviewer.md
   skills/prepare-feature/SKILL.md
   skills/new-feature/SKILL.md
   skills/rework-feature/SKILL.md
   skills/gate/SKILL.md
+  skills/project-apps/    closes and opens the project's applications (SKILL.md, apps.ps1)
 AGENTS.md           only if missing; holds the commands the gate skill runs
 CLAUDE.md           only if missing here and in .claude/; imports AGENTS.md
 ```
 
 - `Project.md` is the source of truth for the baseline and description. Its format follows `Docs/Examples/example-project.md`, with an optional `## Description` section that must stay last.
-- The agent, skills and `Instruction.md` are copied from `server/templates/`. Edit the templates to change what new projects get. `Docs/Examples/example-instruction.md` is only the example it came from, and existing projects keep their copy.
+- The agent, skills, `Instruction.md` and permissions are copied from `server/templates/` (list: `server/workflowFiles.ts`). Edit the templates to change what new projects get. Existing projects keep their copy, and the user updates those by hand. Each template has its own `workflow version`: raise it whenever you change that template, because it is how the project window warns that a project's copy is behind. `Docs/Examples/example-instruction.md` is only the example that `Instruction.md` came from.
 - `data/projects.json` (gitignored) only lists each project's id, name and path. `data/runs.json` keeps Claude's unfinished work on cards, so that it can be continued after a restart. Set `PMT_DATA_DIR` to use another folder, for example when trying the app out without touching the user's list.
 
 ## Decisions
@@ -60,7 +62,8 @@ CLAUDE.md           only if missing here and in .claude/; imports AGENTS.md
 - **Kanban columns** (`server/board.ts`, `server/branches.ts`): To Do is a prepared ticket the user added with "Add to Kanban", which writes `approved: true` in its file in `Open`. The rest is read from Git, so it doesn't depend on the branch that is checked out: In Progress has an unmerged `feature/<name>/main`, Testing has the feature in `Done` on that branch (it passed `/gate`), and Done has it in `Done` on the baseline (it is merged).
 - **Kanban moves:** To Do to In Progress runs `/new-feature`. Testing to In Progress asks for feedback and runs `/rework-feature`. Testing to Done merges into the baseline and pushes it. The tool does that merge itself, after the user confirms it; agents never merge into the baseline. Only one feature per project can be in progress or in testing.
 - **Runs from the board:** started with `--unattended`. When Claude needs something it stops, the card shows "Needs attention", and the user's answer resumes the same session. Whether a run succeeded is judged by the feature branch, not by what Claude says. "Should fix" items are logged in the feature file.
-- **Running Claude:** `server/claudeCli.ts` runs Claude Code in the background with the user's own login. Preparing must stay limited to reading the project, editing `Features/Draft` and `Features/Open`, and the one command that moves the draft. Implementing may edit the project except `.claude` and `.git`, and run the Git commands of the workflow plus the commands under "Build and test" in `AGENTS.md` on the baseline; it can only push its own feature branch. If the `Editor` line there is set, it can also open and close that editor through `scripts/editor.ts`, which only touches the editor that has this project open and never forces it to close. Never allow `Read` without a path, because that allows reading outside the project. Builds and tests run the project's own code, so this is not a sandbox. It finds Claude on the PATH or in the VS Code extension; `PMT_CLAUDE_PATH` overrides that. Tests replace it, so they never run Claude.
+- **What shapes the agent is in the linked project:** everything that influences what the agent does or may do must be a file there that the user can read: `Instruction.md`, the skills, the reviewer agent, `claude-permissions.json` and `AGENTS.md`. Never add instructions, rules or scripts for the agent to the tool itself. The tool only starts Claude, continues or stops it, reads the result from Git and merges. "How the tool starts you" in `Instruction.md` lists the exact prompts and options, so keep it in step with `server/claudeCli.ts`.
+- **Running Claude:** `server/claudeCli.ts` runs Claude Code in the background with the user's own login and the project's Claude setup, but without the user's personal settings and MCP servers. `server/workflow.ts` reads the rules from the baseline, so that a run can't widen its own access, fills in `{feature}`, and adds the commands under "Build and test" in `AGENTS.md`. Keep the rules in the template as narrow as they are: preparing only edits `Draft` and `Open`; implementing can't edit `.claude`, `.git`, the permissions or `Project.md`, and only pushes its own feature branch. Never allow `Read` without a path, because that allows reading outside the project. Builds and tests run the project's own code, so this is not a sandbox. It finds Claude on the PATH or in the VS Code extension; `PMT_CLAUDE_PATH` overrides that. Tests replace it, so they never run Claude.
 - **Removing a project:** only takes it off the tool's list. Never delete files from the user's repository.
 - **Coding assistants:** Claude Code only for now.
 - **AI scope for the first version:** agents working on tasks. Built-in AI planning and tracking of agent sessions or cost are not in scope.

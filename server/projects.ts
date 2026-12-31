@@ -10,6 +10,7 @@ import { parseProjectFile, renderProjectFile } from './projectFile.ts';
 import type { RegisteredProject, Registry } from './registry.ts';
 import { Scaffold } from './scaffold.ts';
 import { FEATURE_STAGES } from './tickets.ts';
+import { MANAGEMENT_FILES } from './workflowFiles.ts';
 
 const FOLDER = 'ProjectManagement';
 
@@ -52,7 +53,7 @@ export async function createProject(registry: Registry, input: NewProject): Prom
     await scaffold.folder(folder);
     await scaffold.folder(join(folder, 'Features'));
     for (const stage of FEATURE_STAGES) await scaffold.folder(join(folder, 'Features', stage));
-    await scaffold.template('Instruction.md', join(folder, 'Instruction.md'));
+    for (const { template, path: file } of MANAGEMENT_FILES) await scaffold.template(template, join(path, file));
     await scaffold.file(join(folder, 'Project.md'), renderProjectFile(baseline, description));
     await addClaudeSetup(scaffold, path, name);
     registry.add(registered);

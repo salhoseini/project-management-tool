@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react';
 import type { Project } from '../shared/types.ts';
 import { Backlog } from './Backlog.tsx';
+import { OutdatedFiles } from './OutdatedFiles.tsx';
 import { Kanban } from './Kanban.tsx';
 import { showBacklog, showBoard, showProjectList } from './route.ts';
 
@@ -26,6 +27,7 @@ export function ProjectWindow({ project, tab }: { project: Project; tab: Tab }) 
         <h1>{project.name}</h1>
       </header>
       <main>
+        <OutdatedFiles project={project} />
         <div className="tabs" role="tablist" aria-label="Project views" onKeyDown={handleKeyDown}>
           {TABS.map((name) => (
             <button

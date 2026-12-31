@@ -1,0 +1,66 @@
+{
+  "workflow version": 1,
+  "prepare": {
+    "allow": [
+      "Edit(./ProjectManagement/Features/Draft/**)",
+      "Edit(./ProjectManagement/Features/Open/**)",
+      "Bash(mv \"ProjectManagement/Features/Draft/{feature}.md\" \"ProjectManagement/Features/Open/{feature}.md\")"
+    ],
+    "deny": []
+  },
+  "implement": {
+    "allow": [
+      "Edit(./**)",
+      "Agent(reviewer)",
+      "Skill(gate)",
+      "Skill(project-apps)",
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/project-apps/apps.ps1 close)",
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/project-apps/apps.ps1 open)",
+      "Bash(git status)",
+      "Bash(git status *)",
+      "Bash(git diff)",
+      "Bash(git diff *)",
+      "Bash(git log)",
+      "Bash(git log *)",
+      "Bash(git show)",
+      "Bash(git show *)",
+      "Bash(git ls-files)",
+      "Bash(git ls-files *)",
+      "Bash(git rev-parse *)",
+      "Bash(git remote)",
+      "Bash(git remote -v)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git checkout *)",
+      "Bash(git switch *)",
+      "Bash(git branch)",
+      "Bash(git branch *)",
+      "Bash(git mv *)",
+      "Bash(git rm *)",
+      "Bash(git merge --no-ff feature/{feature}/Tasks/*)",
+      "Bash(git push origin feature/{feature}/main)",
+      "Bash(git push -u origin feature/{feature}/main)",
+      "Bash(mkdir -p ProjectManagement/Features/In_Progress)",
+      "Bash(mkdir -p ProjectManagement/Features/In_Progress/{feature})",
+      "Bash(mkdir -p ProjectManagement/Features/Done)"
+    ],
+    "deny": [
+      "Edit(./.git/**)",
+      "Edit(./.claude/**)",
+      "Edit(./ProjectManagement/claude-permissions.json)",
+      "Edit(./ProjectManagement/Project.md)",
+      "Bash(git mv *.claude*)",
+      "Bash(git rm *.claude*)",
+      "Bash(git mv *claude-permissions*)",
+      "Bash(git rm *claude-permissions*)",
+      "Bash(git mv *Project.md*)",
+      "Bash(git rm *Project.md*)",
+      "Bash(git branch -D *)",
+      "Bash(git branch * -D *)",
+      "Bash(git branch -f *)",
+      "Bash(git branch --force *)",
+      "Bash(git push * --force*)",
+      "Bash(git * --output*)"
+    ]
+  }
+}

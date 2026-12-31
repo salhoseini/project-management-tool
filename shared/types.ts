@@ -64,6 +64,15 @@ export interface BoardTicketDetails extends BoardTicket {
   body: string;
 }
 
+/** A workflow file of a project that is older than this tool's version of it. */
+export interface OutdatedFile {
+  /** Relative to the project. */
+  path: string;
+  missing: boolean;
+  /** Full path of the current version. */
+  template: string;
+}
+
 export interface BoardMove {
   to: 'In_Progress' | 'Done';
   /** What needs to change. Required when moving a card back from Testing. */

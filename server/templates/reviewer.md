@@ -23,3 +23,5 @@ Output exactly:
 - **Should fix:** numbered
 - **Fine as is:** one line
 Don't edit files.
+
+<!-- workflow version: 1 -->

@@ -6,7 +6,7 @@ import { app, create, dataDir, example, inRepo, list, managed, read, repo, root,
 test('creates the folder structure, with Project.md matching the example', async () => {
   const response = await create();
   expect(response.statusCode).toBe(201);
-  expect(readdirSync(managed()).sort()).toEqual(['Features', 'Instruction.md', 'Project.md']);
+  expect(readdirSync(managed()).sort()).toEqual(['Features', 'Instruction.md', 'Project.md', 'claude-permissions.json']);
   expect(readdirSync(managed('Features')).sort()).toEqual(['Done', 'Draft', 'In_Progress', 'Open']);
   expect(template('Instruction.md')).toContain('# Features');
   expect(read('ProjectManagement', 'Instruction.md')).toBe(template('Instruction.md'));
@@ -86,6 +86,8 @@ test('removes only what it created if the project list cannot be saved', async (
 test('adds the reviewer agent and the skills', async () => {
   await create();
   expect(read('.claude/agents/reviewer.md')).toBe(template('reviewer.md'));
+  expect(read('.claude/skills/project-apps/apps.ps1')).toBe(template('project-apps.ps1'));
+  expect(read('.claude/skills/project-apps/SKILL.md')).toBe(template('project-apps-skill.md'));
   expect(read('.claude/skills/prepare-feature/SKILL.md')).toBe(template('prepare-feature-skill.md'));
   expect(read('.claude/skills/new-feature/SKILL.md')).toBe(template('new-feature-skill.md'));
   expect(read('.claude/skills/gate/SKILL.md')).toBe(template('gate-skill.md'));
@@ -95,7 +97,7 @@ test('initializes Claude in a project that does not use it', async () => {
   await create();
   expect(read('CLAUDE.md')).toBe('@AGENTS.md\n');
   expect(read('AGENTS.md')).toContain('# Mine\n');
-  expect(read('AGENTS.md')).toContain('\n\n## Build and test\n\n- Build: not set\n- Test: not set\n- Other: none\n- Editor: none\n');
+  expect(read('AGENTS.md')).toContain('\n\n## Build and test\n\n- Build: not set\n- Test: not set\n- Other: none\n');
   expect(read('AGENTS.md')).toContain('ProjectManagement/Instruction.md');
 });
 
@@ -104,7 +106,7 @@ test.each(['CLAUDE.md', '.claude/CLAUDE.md'])('leaves an existing %s alone and a
   writeFileSync(inRepo(file), 'my rules');
   await create();
   expect(read(file)).toBe('my rules');
-  expect(read('AGENTS.md')).toBe('## Build and test\n\n- Build: not set\n- Test: not set\n- Other: none\n- Editor: none\n');
+  expect(read('AGENTS.md')).toBe('## Build and test\n\n- Build: not set\n- Test: not set\n- Other: none\n');
   expect(existsSync(inRepo('CLAUDE.md'))).toBe(file === 'CLAUDE.md');
 });
 
@@ -130,7 +132,7 @@ test.each(['agents/reviewer.md', 'skills/prepare-feature/SKILL.md', 'skills/new-
     writeFileSync(existing, 'mine');
     const response = await create();
     expect(response.statusCode).toBe(409);
-    expect(response.json().message).toContain(join('.claude', file));
+    expect(response.json().message).toContain(`.claude/${file}`);
     expect(readFileSync(existing, 'utf8')).toBe('mine');
     expect(readdirSync(repo).sort()).toEqual(['.claude', '.git']);
     expect(await list()).toEqual([]);

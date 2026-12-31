@@ -12,3 +12,5 @@ Only prepared features can be started. If the feature is still in `ProjectManage
 With `--unattended`, follow "Unattended runs" in `ProjectManagement/Instruction.md` throughout, also in the `gate` skill.
 
 Follow "The loop" in `ProjectManagement/Instruction.md`, from step 1 to step 8. Step 1 includes checking that the plan still fits the current code. It defines the priority rule, the branch names, when to wait for approval and when to ask before committing.
+
+<!-- workflow version: 1 -->
