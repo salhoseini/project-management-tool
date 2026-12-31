@@ -7,6 +7,8 @@ description: Run this project's quality gate on a finished feature branch — bu
 
 Run on `feature/<feature file name>/main` once every task branch is merged into it.
 
+In a run that was started with `--unattended`, follow "Unattended runs" in `ProjectManagement/Instruction.md`: where this skill says to ask or tell me, stop with a message, and collect the "should fix" items instead of letting me choose. If the build or test command is `not set` or missing, stop and say so instead of working it out.
+
 1. **Build.** Run the build command from "Build and test" in `AGENTS.md`.
    - If it is `not set` or missing, work it out from the project's own files (CI config, README, build scripts, project files). Run it, and once it works, record it in `AGENTS.md`. If you can't find one or there are several plausible choices, stop and ask me.
    - If it is `none`, skip this step and say so in the summary.

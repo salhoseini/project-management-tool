@@ -8,10 +8,12 @@ This file is the single source of truth for how a feature is prepared, picked, i
 - **Task:** one item in the feature file. Tasks can be of any nature: system development, bug fixes, editor tools, asset creation, data tweaking, etc.
 - **Expectations:** the desired outcomes of the feature, written in `Expectations.md` next to the feature file, with one section per task. It is what the `reviewer` checks the work against.
 - **Baseline:** the branch named in `ProjectManagement/Project.md`.
+- **Approved:** the feature file has `approved: true` in the block at its top. The user's project management tool adds it when they put the feature on their Kanban board. Never add or remove it yourself.
+- **Done:** in `ProjectManagement/Features/Done` on the feature branch, the feature has passed the gate and waits for the user to test it. Once it is there on the baseline too, it is merged and finished.
 
 ## Picking a feature
 - A feature can be started only if its file is in `ProjectManagement/Features/Open`. If that folder is empty or missing, there is nothing to work on; if there are drafts, tell the user they can prepare them with `/prepare-feature`.
-- The user starts a feature with `/new-feature <feature file name>`. Without an argument, pick the highest-priority file in `Open`. If the named file is not in `Open`, tell the user and stop. If it is still in `Draft`, say that it must be prepared first with `/prepare-feature <feature file name>`; don't prepare it yourself.
+- The user starts a feature with `/new-feature <feature file name>`. Without an argument, pick the highest-priority approved file in `Open`; if none is approved, tell the user and stop. Naming a feature counts as approval. If the named file is not in `Open`, tell the user and stop. If it is still in `Draft`, say that it must be prepared first with `/prepare-feature <feature file name>`; don't prepare it yourself.
 
 ## Preparing a draft
 The user starts this with `/prepare-feature`, often for several features and long before any of them is implemented. It only plans: change nothing except the feature files, and don't create branches, commit or start implementing.
@@ -23,9 +25,15 @@ The user starts this with `/prepare-feature`, often for several features and lon
 5. **Open.** Move the file from `Draft` to `ProjectManagement/Features/Open` (create the folder if it is missing). If a file with that name is already there, leave the draft where it is and tell the user. Don't commit; the loop does that when the feature is started.
 6. **Report.** Once every requested feature is handled, list the tasks of each one in chat, so the user can review and edit them in `Open` before starting a feature.
 
+## Unattended runs
+A skill started with `--unattended` was started by the user's project management tool. Nobody is watching, so:
+- **Questions:** wherever this file or a skill says to ask, tell or wait for the user, stop instead. Leave the work, the files and the current branch as they are, and end with one short message that says what you need. The user's answer continues the same session; carry on from where you stopped.
+- **"Should fix" items:** don't stop for them and don't fix them. Collect them for the feature file (step 8 of the loop).
+- **Commands:** besides git, you can only run the commands under "Build and test" in `AGENTS.md`: Build, Test and Other. If Editor is set there, you can also open and close that editor, with the commands you were given for it. They are read from the baseline, so changing `AGENTS.md` on the feature branch doesn't allow more. If a command you need is refused, don't look for a way around it. Stop and name the exact command, so the user can add it to Other and commit that to the baseline.
+
 ## Switching branches
 - Close any application that is causing tasks like (`git checkout`, `git switch`, and the checkouts inside the loop) to not be completed. Examples could be `.uasset`/`.umap` unreal engine project files that are open, so a switch can fail halfway and leave a mixed working tree.
-- While working on a feature, open and close the applications and tools mentioned above yourself whenever the work needs it (builds, branch switches, asset work); don't ask the user. Close it with a normal window close, never a forced kill. If it doesn't close (e.g. an unsaved-changes prompt), stop and tell the user instead of forcing it.
+- While working on a feature, open and close the applications and tools mentioned above yourself whenever the work needs it (builds, branch switches, asset work); don't ask the user. Close it with a normal window close, never a forced kill. If you closed one that the user had open, open it again once the feature is finished. If it doesn't close (e.g. an unsaved-changes prompt), stop and tell the user instead of forcing it.
 
 ## The loop
 1. **Base check.** The only uncommitted changes (`git status --porcelain -uall`) are files under `ProjectManagement/Features/Draft/` and `ProjectManagement/Features/Open/`, and no earlier feature is still waiting for the user's merge: `git branch --no-merged <baseline> --list "feature/*/main"` returns nothing. Otherwise stop and ask.
@@ -37,16 +45,28 @@ The user starts this with `/prepare-feature`, often for several features and lon
 6. **Per task**, in the order of the feature file:
    1. Create `feature/<feature file name>/Tasks/<short-task-name>` (kebab-case) from `feature/<feature file name>/main`.
    2. Implement the task. If it adds, removes or renames a module or a public class, or changes how modules or classes connect, update `Docs/architecture/` in the same task: the module's page (create one for a new module) and the overview in `Docs/architecture/README.md`. The diagrams show only what exists in code.
-   3. Review: stage the task's work with `git add -A -- . ":!ProjectManagement/Features/Draft" ":!ProjectManagement/Features/Open"` (staging, not committing; other features' files stay out), then launch the `reviewer` subagent with the feature file path, the task's section of `Expectations.md`, and the diff command `git diff --cached feature/<feature file name>/main`. Fix every "must fix", then launch a new `reviewer` the same way. Repeat until it reports no "must fix". Then list the "should fix" items for the user to choose from.
+   3. Review: stage the task's work with `git add -A -- . ":!ProjectManagement/Features/Draft" ":!ProjectManagement/Features/Open"` (staging, not committing; other features' files stay out), then launch the `reviewer` subagent with the feature file path, the task's section of `Expectations.md`, and the diff command `git diff --cached feature/<feature file name>/main`. Fix every "must fix", then launch a new `reviewer` the same way. Repeat until it reports no "must fix". Then list the "should fix" items for the user to choose from, and keep the ones they don't choose for step 8.
    4. Without asking, commit the task on its branch, then merge it into the feature branch: `git checkout feature/<feature file name>/main` and `git merge --no-ff feature/<feature file name>/Tasks/<short-task-name>`. Then push the feature branch: `git push origin feature/<feature file name>/main`.
    5. Delete the local task branch: `git branch -d feature/<feature file name>/Tasks/<short-task-name>`. Task branches stay local; they are never pushed. The `--no-ff` merge keeps the task's commits in the feature branch history. Use `-d`, never `-D`: if git refuses because the branch isn't fully merged, stop and tell the user.
 7. **Gate.** When all tasks are merged, run `/gate` on the feature branch. Its review is the feature-level review.
 8. **Done.** When the gate is green:
-   1. Move the feature folder (feature file and `Expectations.md`) from `In_Progress` to `ProjectManagement/Features/Done`.
-   2. Without asking, commit the move to `feature/<feature file name>/main` and push the feature branch: `git push origin feature/<feature file name>/main`. Everything the feature produced must now be on the remote.
-   3. Give the user a clear, detailed summary in chat of what was done.
+   1. Add two sections to the end of the feature file, or update them if they exist. `## How to Test`: the steps the user should follow to try the feature, and what they should see. `## Should Fix`: one `- ` item for each "should fix" item from the task and gate reviews that is still open, with its file and line; leave the section out if there are none.
+   2. Move the feature folder (feature file and `Expectations.md`) from `In_Progress` to `ProjectManagement/Features/Done`.
+   3. Without asking, commit both to `feature/<feature file name>/main` and push the feature branch: `git push origin feature/<feature file name>/main`. Everything the feature produced must now be on the remote.
+   4. Give the user a clear, detailed summary in chat of what was done.
 
-The user playtests the feature and merges the feature branch into the baseline. Never merge into the baseline yourself.
+Leave the feature branch checked out, so the user can test it. The user merges it into the baseline, from their project management tool or by hand. Never merge into the baseline yourself.
+
+If the repository has no remote named `origin`, skip every push in this file.
+
+## Reworking a feature
+The user starts this with `/rework-feature` when a feature in `Done` that is not merged yet didn't pass their testing.
+
+1. **Check.** `feature/<feature file name>/main` exists, is not merged into the baseline, and has the feature in `ProjectManagement/Features/Done`. The only uncommitted changes are files under `Draft/` and `Open/`. Otherwise stop and ask. If the feedback is too vague to act on, also stop and ask, before changing anything.
+2. **Reopen.** Check out the feature branch and move the feature folder from `Done` back to `In_Progress`.
+3. **Plan.** Add the feedback to the end of the `## Tasks` section of the feature file as one or more new `- ` tasks, and add a section for each of them to `Expectations.md`. Keep the existing tasks and expectations, unless the feedback contradicts them; then update them.
+4. **Commit.** Without asking, commit this to the feature branch and push it.
+5. **Implement.** Continue with steps 6 to 8 of the loop, for the new tasks only. The gate covers the whole feature again. Remove "should fix" items that are now solved.
 
 ## The gate: when a feature is ready for the user's merge
 1. **Build:** If build pipeline is setup, build must pass with no errors.

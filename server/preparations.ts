@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { hasTasks } from '../shared/tasks.ts';
 import type { Ticket } from '../shared/types.ts';
 import type { PrepareFeature } from './claudeCli.ts';
 import { UserError } from './errors.ts';
@@ -70,7 +71,7 @@ export class Preparations {
     // Go by the file rather than by what Claude says.
     const ticket = await findTicket(projectPath, file);
     if (ticket.stage === 'Draft') return message || 'Claude did not finish preparing this ticket and gave no reason.';
-    if (!/^## Tasks[ \t]*$/m.test(ticket.body)) return 'Claude moved this ticket to Open without adding any tasks.';
+    if (!hasTasks(ticket.body)) return 'Claude moved this ticket to Open without adding any tasks.';
     return undefined;
   }
 }

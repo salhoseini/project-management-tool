@@ -30,6 +30,8 @@ export interface Ticket {
   title: string;
   /** 0 is the highest. Null when the file name doesn't contain a priority. */
   priority: number | null;
+  /** On the Kanban board. Only possible once prepared. */
+  approved: boolean;
   /** Why the last attempt to prepare the ticket failed, or what Claude needs to know. */
   problem?: string;
 }
@@ -38,6 +40,34 @@ export interface TicketDetails extends Ticket {
   description: string;
   /** Everything in the file below the description, such as the tasks. */
   body: string;
+}
+
+/** Testing: passed the gate, waiting for the user to test it. Done: merged into the baseline. */
+export type BoardStage = 'To_Do' | 'In_Progress' | 'Testing' | 'Done';
+
+export interface BoardTicket {
+  /** The name of its feature file, without .md. */
+  name: string;
+  stage: BoardStage;
+  title: string;
+  /** 0 is the highest. Null when the name doesn't contain a priority. */
+  priority: number | null;
+  /** Claude is working on it now. */
+  running: boolean;
+  /** Why Claude stopped, or what it asks. The user can reply to continue. */
+  problem?: string;
+}
+
+export interface BoardTicketDetails extends BoardTicket {
+  description: string;
+  /** Everything in the file below the description, such as the tasks. */
+  body: string;
+}
+
+export interface BoardMove {
+  to: 'In_Progress' | 'Done';
+  /** What needs to change. Required when moving a card back from Testing. */
+  feedback?: string;
 }
 
 export interface NewTicket {

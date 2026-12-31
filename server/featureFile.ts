@@ -17,13 +17,14 @@ export function renderFeatureFile(ticket: Pick<NewTicket, 'description' | 'tasks
 }
 
 /** Splits a feature file into its description and everything below the frontmatter. */
-export function parseFeatureFile(content: string): { description: string; body: string } {
+export function parseFeatureFile(content: string): { description: string; body: string; approved: boolean } {
   const text = content.replaceAll('\r\n', '\n');
   const frontmatter = FRONTMATTER.exec(text);
-  if (!frontmatter) return { description: '', body: text.trim() };
+  if (!frontmatter) return { description: '', body: text.trim(), approved: false };
   return {
     description: readDescription(DESCRIPTION.exec(frontmatter[1])?.[0] ?? ''),
     body: text.slice(frontmatter[0].length).trim(),
+    approved: /^approved:[ \t]*true[ \t]*$/m.test(frontmatter[1]),
   };
 }
 
@@ -37,6 +38,16 @@ export function replaceDescription(content: string, description: string): string
     ? frontmatter[1].replace(DESCRIPTION, () => yaml)
     : `${yaml}\n${frontmatter[1]}`;
   return `---\n${fields}\n---\n${text.slice(frontmatter[0].length)}`;
+}
+
+/** Adds or removes the mark that puts a prepared feature on the Kanban board. */
+export function markApproved(content: string, approved: boolean): string {
+  const text = content.replaceAll('\r\n', '\n');
+  const frontmatter = FRONTMATTER.exec(text);
+  const fields = (frontmatter?.[1].split('\n') ?? []).filter((line) => !/^approved:/.test(line));
+  if (approved) fields.push('approved: true');
+  const rest = frontmatter ? text.slice(frontmatter[0].length) : `\n${text}`;
+  return `---\n${fields.join('\n')}\n---\n${rest}`;
 }
 
 function readDescription(yaml: string): string {

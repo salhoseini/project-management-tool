@@ -1,4 +1,4 @@
-import type { NewProject, NewTicket, Project, Ticket, TicketDetails, TicketEdit } from '../shared/types.ts';
+import type { BoardMove, BoardTicket, BoardTicketDetails, NewProject, NewTicket, Project, Ticket, TicketDetails, TicketEdit } from '../shared/types.ts';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
@@ -22,6 +22,25 @@ export const removeProject = (id: string) => request<null>(`/api/projects/${id}`
 
 export const fetchBacklog = (projectId: string) => request<Ticket[]>(`/api/projects/${projectId}/backlog`);
 
+export const fetchBoard = (projectId: string) => request<BoardTicket[]>(`/api/projects/${projectId}/board`);
+
+const cardUrl = (projectId: string, name: string) => `/api/projects/${projectId}/board/${encodeURIComponent(name)}`;
+
+export const fetchCard = (projectId: string, name: string) => request<BoardTicketDetails>(cardUrl(projectId, name));
+
+export const removeFromBoard = (projectId: string, name: string) =>
+  request<null>(cardUrl(projectId, name), { method: 'DELETE' });
+
+/** The warning says what the user still has to do, although the move succeeded. */
+export const moveCard = (projectId: string, name: string, move: BoardMove) =>
+  send<{ warning?: string }>('POST', `${cardUrl(projectId, name)}/move`, move);
+
+export const replyToClaude = (projectId: string, name: string, message: string) =>
+  send<null>('POST', `${cardUrl(projectId, name)}/reply`, { message });
+
+export const stopClaude = (projectId: string, name: string) =>
+  request<null>(`${cardUrl(projectId, name)}/stop`, { method: 'POST' });
+
 export const createTicket = (projectId: string, ticket: NewTicket) =>
   send<Ticket>('POST', `/api/projects/${projectId}/backlog`, ticket);
 
@@ -31,6 +50,9 @@ export const fetchTicket = (projectId: string, file: string) => request<TicketDe
 
 export const updateTicket = (projectId: string, file: string, ticket: TicketEdit) =>
   send<Ticket>('PUT', ticketUrl(projectId, file), ticket);
+
+export const addToBoard = (projectId: string, file: string) =>
+  request<null>(`${ticketUrl(projectId, file)}/approve`, { method: 'POST' });
 
 export const prepareTicket = (projectId: string, file: string) =>
   request<null>(`${ticketUrl(projectId, file)}/prepare`, { method: 'POST' });

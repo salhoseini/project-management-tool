@@ -11,10 +11,10 @@ test('lists draft and open feature files by priority', async () => {
   writeFileSync(managed('Features', 'Draft', 'feature_dash_2.md'), '');
   writeFileSync(managed('Features', 'Done', 'feature_old_0.md'), '');
   expect((await backlog()).json()).toEqual([
-    { file: 'feature_dash_2.md', stage: 'Draft', status: 'Draft', title: 'dash', priority: 2 },
-    { file: 'feature_jump_2.md', stage: 'Open', status: 'Ready', title: 'jump', priority: 2 },
-    { file: 'feature_ledge_climb_10.md', stage: 'Open', status: 'Ready', title: 'ledge climb', priority: 10 },
-    { file: 'notes.md', stage: 'Open', status: 'Ready', title: 'notes', priority: null },
+    { file: 'feature_dash_2.md', stage: 'Draft', status: 'Draft', title: 'dash', priority: 2, approved: false },
+    { file: 'feature_jump_2.md', stage: 'Open', status: 'Ready', title: 'jump', priority: 2, approved: false },
+    { file: 'feature_ledge_climb_10.md', stage: 'Open', status: 'Ready', title: 'ledge climb', priority: 10, approved: false },
+    { file: 'notes.md', stage: 'Open', status: 'Ready', title: 'notes', priority: null, approved: false },
   ]);
 });
 
@@ -43,7 +43,7 @@ test('creates a feature file with tasks, matching the example, and lists it', as
     tasks: text.split('## Tasks\n\n')[1].split('\n'),
     priority: 0,
   });
-  const ticket = { file: 'feature_The_players_Movement_System_v1_2_0.md', stage: 'Draft', status: 'Draft', title: 'The players Movement System v1 2', priority: 0 };
+  const ticket = { file: 'feature_The_players_Movement_System_v1_2_0.md', stage: 'Draft', status: 'Draft', title: 'The players Movement System v1 2', priority: 0, approved: false };
   expect(response.statusCode).toBe(201);
   expect(response.json()).toEqual(ticket);
   expect(draftFile(ticket.file).trim()).toBe(text);

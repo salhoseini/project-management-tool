@@ -1,11 +1,11 @@
 import type { Project } from '../shared/types.ts';
 import { createTicket } from './api.ts';
-import { closeTicketWindow } from './route.ts';
+import { showBacklog } from './route.ts';
 import { TicketForm } from './TicketForm.tsx';
 import { TicketWindow } from './TicketWindow.tsx';
 
 export function NewTicket({ project }: { project: Project }) {
-  const close = () => closeTicketWindow(project.id);
+  const close = () => showBacklog(project.id);
   return (
     <TicketWindow project={project}>
       <TicketForm

@@ -21,6 +21,7 @@ export function Backlog({ projectId }: { projectId: string }) {
             <button type="button" onClick={() => openTicket(projectId, ticket.file)}>
               <span className="ticket-title">{ticket.title}</span>
               {ticket.problem && <span className="error">Needs attention</span>}
+              {ticket.approved && <span className="badge">On Kanban</span>}
               <span className="badge">{ticket.status}</span>
               <span className="muted">{ticket.priority === null ? 'No priority' : `Priority ${ticket.priority}`}</span>
             </button>

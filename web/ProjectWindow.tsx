@@ -1,12 +1,15 @@
-import { type KeyboardEvent, useState } from 'react';
+import type { KeyboardEvent } from 'react';
 import type { Project } from '../shared/types.ts';
 import { Backlog } from './Backlog.tsx';
-import { showProjectList } from './route.ts';
+import { Kanban } from './Kanban.tsx';
+import { showBacklog, showBoard, showProjectList } from './route.ts';
 
 const TABS = ['Backlog', 'Kanban'] as const;
 
-export function ProjectWindow({ project }: { project: Project }) {
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Backlog');
+type Tab = (typeof TABS)[number];
+
+export function ProjectWindow({ project, tab }: { project: Project; tab: Tab }) {
+  const setTab = (next: Tab) => (next === 'Kanban' ? showBoard : showBacklog)(project.id);
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
@@ -40,7 +43,7 @@ export function ProjectWindow({ project }: { project: Project }) {
           ))}
         </div>
         <div className="tab-panel" role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>
-          {tab === 'Backlog' ? <Backlog projectId={project.id} /> : <p className="muted">The Kanban board isn’t built yet.</p>}
+          {tab === 'Backlog' ? <Backlog projectId={project.id} /> : <Kanban project={project} />}
         </div>
       </main>
     </div>

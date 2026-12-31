@@ -4,19 +4,26 @@ import { UserError } from './errors.ts';
 
 const run = promisify(execFile);
 
-async function git(cwd: string, ...args: string[]): Promise<string> {
+export async function git(cwd: string, ...args: string[]): Promise<string> {
+  return (await gitRaw(cwd, ...args)).trim();
+}
+
+/** Keeps leading and trailing whitespace, which matters in some of Git's formats. */
+export async function gitRaw(cwd: string, ...args: string[]): Promise<string> {
   try {
     const { stdout } = await run('git', args, {
       cwd,
       windowsHide: true,
-      env: { ...process.env, LC_ALL: 'C' },
+      maxBuffer: 20 * 1024 * 1024,
+      // Fail instead of waiting for a password that nobody can type.
+      env: { ...process.env, LC_ALL: 'C', GIT_TERMINAL_PROMPT: '0' },
     });
-    return stdout.trim();
+    return stdout;
   } catch (error) {
     const { code, stderr } = error as { code?: unknown; stderr?: string };
     if (code === 'ENOENT') throw new UserError('Git was not found. Install it and make sure it is on your PATH.');
     if (stderr?.includes('not a git repository')) throw new UserError(`${cwd} is not a Git repository.`);
-    throw new UserError(`Git could not read ${cwd}: ${stderr?.trim() || String(error)}`);
+    throw new UserError(`Git failed in ${cwd}: ${stderr?.trim() || String(error)}`);
   }
 }
 

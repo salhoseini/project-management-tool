@@ -129,6 +129,20 @@ button.danger { color: var(--on-accent); background: var(--error); border-color:
 .tickets li button::before { content: counter(ticket) '.'; min-width: 1.5em; color: var(--muted); }
 .tickets .ticket-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
+.board { display: grid; grid-template-columns: repeat(4, minmax(160px, 1fr)); overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+.board > section { min-height: 320px; }
+.board > section + section { border-left: 1px solid var(--line); }
+.board h2 { padding: 10px 12px; font-size: 1rem; background: var(--panel); border-bottom: 1px solid var(--line); }
+.board ul { display: grid; gap: 8px; padding: 12px; list-style: none; }
+.board li button { width: 100%; padding: 10px 12px; text-align: left; overflow-wrap: anywhere; background: var(--bg); }
+.board li button:hover { border-color: var(--accent); }
+.board li [draggable='true'] { cursor: grab; }
+.board li span { display: block; }
+.board li .muted, .board li .error, .board li .working { font-size: 0.85rem; }
+.board .working { color: var(--accent); }
+.board .can-drop { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.board-message { margin-bottom: 16px; white-space: pre-wrap; }
+
 .badge { align-self: center; padding: 0 8px; font-size: 0.8rem; border: 1px solid var(--line); border-radius: 999px; }
 
 .ticket { display: grid; grid-template-columns: minmax(0, 760px) 200px; gap: 32px; align-items: start; }

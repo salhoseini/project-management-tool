@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Project } from '../shared/types.ts';
 import { fetchProjects } from './api.ts';
+import { CardWindow } from './CardWindow.tsx';
 import { ExistingTicket } from './ExistingTicket.tsx';
 import { NewProjectForm } from './NewProjectForm.tsx';
 import { NewTicket } from './NewTicket.tsx';
@@ -13,7 +14,7 @@ export function App() {
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const { projectId: openId, creatingTicket, ticketFile } = useRoute();
+  const { projectId: openId, creatingTicket, ticketFile, kanban, card } = useRoute();
 
   useEffect(() => {
     fetchProjects().then(setProjects, (reason: Error) => setError(reason.message));
@@ -54,7 +55,8 @@ export function App() {
 
   if (opened && creatingTicket) return <NewTicket project={opened} />;
   if (opened && ticketFile) return <ExistingTicket key={ticketFile} project={opened} file={ticketFile} />;
-  if (opened) return <ProjectWindow key={opened.id} project={opened} />;
+  if (opened && card) return <CardWindow key={card} project={opened} name={card} />;
+  if (opened) return <ProjectWindow key={opened.id} project={opened} tab={kanban ? 'Kanban' : 'Backlog'} />;
 
   return (
     <div className="window">

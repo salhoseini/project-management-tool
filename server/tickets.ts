@@ -1,9 +1,12 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { hasTasks } from '../shared/tasks.ts';
 import type { BacklogStage, NewTicket, Ticket, TicketDetails, TicketEdit } from '../shared/types.ts';
+import { featureBranch } from './branches.ts';
 import { UserError } from './errors.ts';
-import { parseFeatureFile, renderFeatureFile, replaceDescription } from './featureFile.ts';
+import { markApproved, parseFeatureFile, renderFeatureFile, replaceDescription } from './featureFile.ts';
+import { git } from './git.ts';
 
 /** Subfolders of Features, one per stage. Instruction.md refers to them by name. */
 export const FEATURE_STAGES = ['Draft', 'Open', 'In_Progress', 'Done'];
@@ -14,9 +17,14 @@ const MAX_TITLE_LENGTH = 80;
 export async function listBacklog(projectPath: string): Promise<Ticket[]> {
   const features = featuresFolder(projectPath);
   const tickets = await Promise.all(BACKLOG_STAGES.map((stage) => listStage(features, stage)));
-  return tickets
-    .flat()
-    .sort((a, b) => (a.priority ?? Infinity) - (b.priority ?? Infinity) || a.title.localeCompare(b.title));
+  return tickets.flat().sort(byPriority);
+}
+
+type Named = Pick<Ticket, 'title' | 'priority'>;
+
+/** Highest priority (lowest number) first. */
+export function byPriority(a: Named, b: Named): number {
+  return (a.priority ?? Infinity) - (b.priority ?? Infinity) || a.title.localeCompare(b.title);
 }
 
 async function listStage(features: string, stage: BacklogStage): Promise<Ticket[]> {
@@ -24,18 +32,23 @@ async function listStage(features: string, stage: BacklogStage): Promise<Ticket[
   // Git doesn't track empty folders, so a fresh clone can lack some of them.
   if (!existsSync(folder)) return [];
   const entries = await readdir(folder, { withFileTypes: true });
-  return entries
-    .filter((entry) => entry.isFile() && /\.md$/i.test(entry.name))
-    .map((entry) => parseTicket(entry.name, stage));
+  const files = entries.filter((entry) => entry.isFile() && /\.md$/i.test(entry.name)).map((entry) => entry.name);
+  if (stage === 'Draft') return files.map((file) => parseTicket(file, stage));
+  return Promise.all(files.map(async (file) => {
+    // An agent may move the file away in the meantime.
+    const content = await readFile(join(folder, file), 'utf8').catch(() => '');
+    return { ...parseTicket(file, stage), approved: parseFeatureFile(content).approved };
+  }));
 }
 
-/** Instruction.md names feature files feature_<title>_<priority>.md. Other names are listed as they are. */
 function parseTicket(file: string, stage: BacklogStage): Ticket {
-  const status = stage === 'Draft' ? 'Draft' : 'Ready';
-  const match = /^feature_(.+)_(\d+)\.md$/i.exec(file);
-  return match
-    ? { file, stage, status, title: match[1].replaceAll('_', ' '), priority: Number(match[2]) }
-    : { file, stage, status, title: file.replace(/\.md$/i, ''), priority: null };
+  return { file, stage, status: stage === 'Draft' ? 'Draft' : 'Ready', approved: false, ...parseName(file.replace(/\.md$/i, '')) };
+}
+
+/** Instruction.md names features feature_<title>_<priority>. Other names are shown as they are. */
+export function parseName(name: string): Named {
+  const match = /^feature_(.+)_(\d+)$/i.exec(name);
+  return match ? { title: match[1].replaceAll('_', ' '), priority: Number(match[2]) } : { title: name, priority: null };
 }
 
 /** Creates a feature file in Features/Draft, where the agent in the user's project picks it up. */
@@ -44,7 +57,7 @@ export async function createTicket(projectPath: string, input: NewTicket): Promi
   const tasks = input.tasks?.map((task) => task.trim().replace(/^[-*](\s+|$)/, '')).filter(Boolean);
 
   const features = featuresFolder(projectPath);
-  await assertNameUnused(features, name);
+  await assertNameUnused(projectPath, name);
 
   const drafts = join(features, 'Draft');
   await mkdir(drafts, { recursive: true });
@@ -70,12 +83,22 @@ export async function updateDraft(projectPath: string, file: string, input: Tick
   const { name, description } = checkInput(input);
   const features = featuresFolder(projectPath);
   const drafts = join(features, 'Draft');
-  await assertNameUnused(features, name, file);
+  await assertNameUnused(projectPath, name, file);
 
   const path = join(drafts, file);
   await writeFile(path, replaceDescription(await readFile(path, 'utf8'), description));
   if (file !== `${name}.md`) await rename(path, join(drafts, `${name}.md`));
   return parseTicket(`${name}.md`, 'Draft');
+}
+
+/** Puts a prepared ticket on the Kanban board, or takes it off. */
+export async function setApproval(projectPath: string, file: string, approved: boolean): Promise<void> {
+  const ticket = await findTicket(projectPath, file);
+  if (ticket.stage !== 'Open' || !hasTasks(ticket.body)) {
+    throw new UserError('Only a prepared ticket with tasks can be on the Kanban board.', 409);
+  }
+  const path = join(featuresFolder(projectPath), 'Open', file);
+  await writeFile(path, markApproved(await readFile(path, 'utf8'), approved));
 }
 
 function checkInput(input: TicketEdit): { name: string; description: string } {
@@ -91,7 +114,8 @@ function checkInput(input: TicketEdit): { name: string; description: string } {
  * The feature's branch is named after its file, so a name can't be reused even once the feature has
  * moved on. `ownDraft` is the file being renamed, which may keep its name.
  */
-async function assertNameUnused(features: string, name: string, ownDraft?: string): Promise<void> {
+async function assertNameUnused(projectPath: string, name: string, ownDraft?: string): Promise<void> {
+  const features = featuresFolder(projectPath);
   for (const stage of FEATURE_STAGES) {
     const folder = join(features, stage);
     if (!existsSync(folder)) continue;
@@ -101,6 +125,11 @@ async function assertNameUnused(features: string, name: string, ownDraft?: strin
     if (names.includes(name.toLowerCase())) {
       throw new UserError(`${name} already exists in Features/${stage}. Choose another title or priority.`, 409);
     }
+  }
+  // A started feature isn't in any of the folders while another branch is checked out.
+  const branches = await git(projectPath, 'for-each-ref', '--format=%(refname:lstrip=2)', 'refs/heads/feature');
+  if (branches.toLowerCase().split(/\r?\n/).includes(featureBranch(name).toLowerCase())) {
+    throw new UserError(`The branch ${featureBranch(name)} already exists. Choose another title or priority.`, 409);
   }
 }
 

@@ -95,7 +95,7 @@ test('initializes Claude in a project that does not use it', async () => {
   await create();
   expect(read('CLAUDE.md')).toBe('@AGENTS.md\n');
   expect(read('AGENTS.md')).toContain('# Mine\n');
-  expect(read('AGENTS.md')).toContain('\n\n## Build and test\n\n- Build: not set\n- Test: not set\n');
+  expect(read('AGENTS.md')).toContain('\n\n## Build and test\n\n- Build: not set\n- Test: not set\n- Other: none\n- Editor: none\n');
   expect(read('AGENTS.md')).toContain('ProjectManagement/Instruction.md');
 });
 
@@ -104,7 +104,7 @@ test.each(['CLAUDE.md', '.claude/CLAUDE.md'])('leaves an existing %s alone and a
   writeFileSync(inRepo(file), 'my rules');
   await create();
   expect(read(file)).toBe('my rules');
-  expect(read('AGENTS.md')).toBe('## Build and test\n\n- Build: not set\n- Test: not set\n');
+  expect(read('AGENTS.md')).toBe('## Build and test\n\n- Build: not set\n- Test: not set\n- Other: none\n- Editor: none\n');
   expect(existsSync(inRepo('CLAUDE.md'))).toBe(file === 'CLAUDE.md');
 });
 

@@ -4,12 +4,17 @@ import { UserError } from './errors.ts';
 import type { Scaffold } from './scaffold.ts';
 
 const REVIEWER = join('.claude', 'agents', 'reviewer.md');
-const SKILLS = ['prepare-feature', 'new-feature', 'gate'];
-/** The gate skill looks these commands up by heading, and fills them in if they are not set. */
+const SKILLS = ['prepare-feature', 'new-feature', 'rework-feature', 'gate'];
+/**
+ * The gate skill looks these commands up by heading, and fills them in if they are not set. Claude may
+ * only run what is listed here when it is started from the Kanban board, see workflow.ts.
+ */
 const BUILD_AND_TEST = `## Build and test
 
 - Build: not set
 - Test: not set
+- Other: none
+- Editor: none
 `;
 const skillFile = (skill: string) => join('.claude', 'skills', skill, 'SKILL.md');
 

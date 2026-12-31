@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify';
-import type { NewProject, NewTicket, TicketEdit } from '../shared/types.ts';
-import { type PrepareFeature, prepareWithClaude } from './claudeCli.ts';
+import type { BoardMove, NewProject, NewTicket, TicketEdit } from '../shared/types.ts';
+import { Board } from './board.ts';
+import { type ImplementFeature, implementWithClaude, type PrepareFeature, prepareWithClaude } from './claudeCli.ts';
 import { UserError } from './errors.ts';
 import { Preparations } from './preparations.ts';
 import { createProject, listProjects } from './projects.ts';
@@ -30,12 +31,21 @@ const newTicketSchema = {
   },
 };
 
+const moveSchema = {
+  type: 'object',
+  required: ['to'],
+  properties: { to: { enum: ['In_Progress', 'Done'] }, feedback: { type: 'string' } },
+};
+
+const replySchema = { type: 'object', required: ['message'], properties: { message: { type: 'string' } } };
+
 const projectNotFound = () => new UserError('This project is no longer in the list.', 404);
 
 interface Options {
   logger?: boolean;
-  /** Tests replace this, so that they don't run Claude. */
+  /** Tests replace these, so that they don't run Claude. */
   prepareFeature?: PrepareFeature;
+  implementFeature?: ImplementFeature;
 }
 
 interface TicketParams {
@@ -43,11 +53,28 @@ interface TicketParams {
   file: string;
 }
 
-export function buildApp(dataDir: string, { logger = false, prepareFeature = prepareWithClaude }: Options = {}): FastifyInstance {
+interface CardParams {
+  id: string;
+  name: string;
+}
+
+export function buildApp(dataDir: string, options: Options = {}): FastifyInstance {
+  const { logger = false, prepareFeature = prepareWithClaude, implementFeature = implementWithClaude } = options;
   const app = Fastify({ logger });
   const registry = new Registry(dataDir);
   const preparations = new Preparations(prepareFeature);
-  app.addHook('onClose', async () => preparations.stop());
+  const board = new Board(dataDir, implementFeature);
+  // The port is taken by now, so no other copy of this tool can still be using these runs.
+  app.addHook('onListen', () => board.endLeftoverRuns());
+  app.addHook('onClose', async () => {
+    preparations.stop();
+    board.close();
+  });
+
+  // There is no login, so make sure that a website can't reach this server through a domain of its own.
+  app.addHook('onRequest', async (request) => {
+    if (!['localhost', '127.0.0.1'].includes(request.hostname)) throw new UserError('Open this tool through localhost.', 403);
+  });
 
   function findProject(id: string): RegisteredProject {
     const project = registry.list().find((candidate) => candidate.id === id);
@@ -64,7 +91,55 @@ export function buildApp(dataDir: string, { logger = false, prepareFeature = pre
 
   // Only takes the project off the list. Its files are the user's and stay where they are.
   app.delete<{ Params: { id: string } }>('/api/projects/:id', async (request, reply) => {
-    if (!registry.remove(request.params.id)) throw projectNotFound();
+    board.assertIdle(findProject(request.params.id).path);
+    registry.remove(request.params.id);
+    return reply.code(204).send();
+  });
+
+  app.get<{ Params: { id: string } }>('/api/projects/:id/board', (request) => board.list(findProject(request.params.id).path));
+
+  app.get<{ Params: CardParams }>('/api/projects/:id/board/:name', (request) =>
+    board.find(findProject(request.params.id).path, request.params.name));
+
+  app.delete<{ Params: CardParams }>('/api/projects/:id/board/:name', async (request, reply) => {
+    await board.removeFromToDo(findProject(request.params.id).path, request.params.name);
+    return reply.code(204).send();
+  });
+
+  // Starting Claude answers right away. Clients follow the card instead.
+  app.post<{ Params: CardParams; Body: BoardMove }>(
+    '/api/projects/:id/board/:name/move',
+    { schema: { body: moveSchema } },
+    async (request) => {
+      const { path } = findProject(request.params.id);
+      const { name } = request.params;
+      const { to, feedback } = request.body;
+      if (to === 'Done') return { warning: await board.merge(path, name) };
+      if (feedback === undefined) await board.start(path, name);
+      else await board.rework(path, name, feedback);
+      return {};
+    },
+  );
+
+  app.post<{ Params: CardParams; Body: { message: string } }>(
+    '/api/projects/:id/board/:name/reply',
+    { schema: { body: replySchema } },
+    async (request, reply) => {
+      await board.reply(findProject(request.params.id).path, request.params.name, request.body.message);
+      return reply.code(202).send();
+    },
+  );
+
+  app.post<{ Params: CardParams }>('/api/projects/:id/board/:name/stop', async (request, reply) => {
+    board.stopRun(findProject(request.params.id).path, request.params.name);
+    return reply.code(202).send();
+  });
+
+  app.post<{ Params: TicketParams }>('/api/projects/:id/backlog/:file/approve', async (request, reply) => {
+    const { path } = findProject(request.params.id);
+    const ticket = preparations.describe(path, await findTicket(path, request.params.file));
+    if (ticket.status !== 'Ready') throw new UserError('Prepare this ticket before adding it to the Kanban board.', 409);
+    await board.add(path, ticket.file);
     return reply.code(204).send();
   });
 

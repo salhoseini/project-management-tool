@@ -6,17 +6,38 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach } from 'vitest';
 import { buildApp } from './app.ts';
-import type { PrepareFeature } from './claudeCli.ts';
+import type { ImplementFeature, PrepareFeature } from './claudeCli.ts';
 
 export let root: string;
 export let repo: string;
 export let dataDir: string;
 export let app: FastifyInstance;
 let prepareFeature: PrepareFeature;
+let implementFeature: ImplementFeature;
 
 /** Decides what happens when the app asks Claude to prepare a feature. */
 export function mockClaude(prepare: PrepareFeature): void {
   prepareFeature = prepare;
+}
+
+/** Decides what happens when the app asks Claude to work on a feature. */
+export function mockImplementation(implement: ImplementFeature): void {
+  implementFeature = implement;
+}
+
+export const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, stdio: 'pipe', encoding: 'utf8' }).trim();
+
+/** Starts the app again with the same data, as after a restart. */
+export async function restart(): Promise<void> {
+  await app.close();
+  startApp();
+}
+
+function startApp(): void {
+  app = buildApp(dataDir, {
+    prepareFeature: (...args) => prepareFeature(...args),
+    implementFeature: (request) => implementFeature(request),
+  });
 }
 
 beforeEach(() => {
@@ -24,12 +45,14 @@ beforeEach(() => {
   repo = join(root, 'my repo');
   dataDir = join(root, 'data');
   mkdirSync(repo);
-  const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, stdio: 'pipe' });
   git('init', '-b', 'main');
-  git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '--allow-empty', '-m', 'first');
+  git('config', 'user.name', 't');
+  git('config', 'user.email', 't@example.com');
+  git('commit', '--allow-empty', '-m', 'first');
   git('branch', 'custom-baseline');
   prepareFeature = async () => '';
-  app = buildApp(dataDir, { prepareFeature: (...args) => prepareFeature(...args) });
+  implementFeature = async () => '';
+  startApp();
 });
 
 afterEach(async () => {
