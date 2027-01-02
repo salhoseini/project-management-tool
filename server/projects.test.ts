@@ -6,10 +6,11 @@ import { app, create, dataDir, example, inRepo, list, managed, read, repo, root,
 test('creates the folder structure, with Project.md matching the example', async () => {
   const response = await create();
   expect(response.statusCode).toBe(201);
-  expect(readdirSync(managed()).sort()).toEqual(['Features', 'Instruction.md', 'Project.md', 'claude-permissions.json']);
+  expect(readdirSync(managed()).sort()).toEqual(['Documentation.md', 'Features', 'Instruction.md', 'Project.md', 'claude-permissions.json']);
   expect(readdirSync(managed('Features')).sort()).toEqual(['Done', 'Draft', 'In_Progress', 'Open']);
   expect(template('Instruction.md')).toContain('# Features');
   expect(read('ProjectManagement', 'Instruction.md')).toBe(template('Instruction.md'));
+  expect(read('ProjectManagement', 'Documentation.md')).toBe(template('Documentation.md'));
   const example = readFileSync(join(import.meta.dirname, '../Docs/Examples/example-project.md'), 'utf8');
   expect(readFileSync(managed('Project.md'), 'utf8').trim()).toBe(example.replaceAll('\r\n', '\n').trim());
 });

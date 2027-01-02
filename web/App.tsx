@@ -14,7 +14,7 @@ export function App() {
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const { projectId: openId, creatingTicket, ticketFile, kanban, card } = useRoute();
+  const { projectId: openId, creatingTicket, ticketFile, kanban, card, documentation } = useRoute();
 
   useEffect(() => {
     fetchProjects().then(setProjects, (reason: Error) => setError(reason.message));
@@ -56,7 +56,10 @@ export function App() {
   if (opened && creatingTicket) return <NewTicket project={opened} />;
   if (opened && ticketFile) return <ExistingTicket key={ticketFile} project={opened} file={ticketFile} />;
   if (opened && card) return <CardWindow key={card} project={opened} name={card} />;
-  if (opened) return <ProjectWindow key={opened.id} project={opened} tab={kanban ? 'Kanban' : 'Backlog'} />;
+  if (opened) {
+    const tab = documentation ? 'Documentation' : kanban ? 'Kanban' : 'Backlog';
+    return <ProjectWindow key={opened.id} project={opened} tab={tab} documentation={documentation} />;
+  }
 
   return (
     <div className="window">

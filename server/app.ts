@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import type { BoardMove, NewProject, NewTicket, TicketEdit } from '../shared/types.ts';
 import { Board } from './board.ts';
 import { type ImplementFeature, implementWithClaude, type PrepareFeature, prepareWithClaude } from './claudeCli.ts';
+import { readDocumentation } from './documentation.ts';
 import { UserError } from './errors.ts';
 import { Preparations } from './preparations.ts';
 import { createProject, listProjects } from './projects.ts';
@@ -99,6 +100,12 @@ export function buildApp(dataDir: string, options: Options = {}): FastifyInstanc
 
   app.get<{ Params: { id: string } }>('/api/projects/:id/outdated-files', (request) =>
     listOutdatedFiles(findProject(request.params.id).path));
+
+  app.get<{ Params: { id: string }; Querystring: { feature?: string } }>(
+    '/api/projects/:id/documentation',
+    { schema: { querystring: { type: 'object', properties: { feature: { type: 'string' } } } } },
+    (request) => readDocumentation(findProject(request.params.id).path, request.query.feature),
+  );
 
   app.get<{ Params: { id: string } }>('/api/projects/:id/board', (request) => board.list(findProject(request.params.id).path));
 

@@ -1,16 +1,26 @@
 import type { KeyboardEvent } from 'react';
 import type { Project } from '../shared/types.ts';
 import { Backlog } from './Backlog.tsx';
+import { Documentation } from './Documentation.tsx';
 import { OutdatedFiles } from './OutdatedFiles.tsx';
 import { Kanban } from './Kanban.tsx';
-import { showBacklog, showBoard, showProjectList } from './route.ts';
+import { type DocumentationRoute, showBacklog, showBoard, showDocumentation, showProjectList } from './route.ts';
 
-const TABS = ['Backlog', 'Kanban'] as const;
+const TABS = ['Backlog', 'Kanban', 'Documentation'] as const;
 
 type Tab = (typeof TABS)[number];
 
-export function ProjectWindow({ project, tab }: { project: Project; tab: Tab }) {
-  const setTab = (next: Tab) => (next === 'Kanban' ? showBoard : showBacklog)(project.id);
+const SHOW_TAB = { Backlog: showBacklog, Kanban: showBoard, Documentation: showDocumentation };
+
+interface Props {
+  project: Project;
+  tab: Tab;
+  /** The open page, on the Documentation tab. */
+  documentation: DocumentationRoute | null;
+}
+
+export function ProjectWindow({ project, tab, documentation }: Props) {
+  const setTab = (next: Tab) => SHOW_TAB[next](project.id);
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
@@ -45,7 +55,11 @@ export function ProjectWindow({ project, tab }: { project: Project; tab: Tab }) 
           ))}
         </div>
         <div className="tab-panel" role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>
-          {tab === 'Backlog' ? <Backlog projectId={project.id} /> : <Kanban project={project} />}
+          {tab === 'Backlog' && <Backlog projectId={project.id} />}
+          {tab === 'Kanban' && <Kanban project={project} />}
+          {tab === 'Documentation' && documentation && (
+            <Documentation key={documentation.feature} project={project} page={documentation.page} feature={documentation.feature} />
+          )}
         </div>
       </main>
     </div>

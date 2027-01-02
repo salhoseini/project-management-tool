@@ -15,7 +15,7 @@ interface WorkflowFile {
 const skill = (name: string): WorkflowFile => ({ template: `${name}-skill.md`, path: `.claude/skills/${name}/SKILL.md` });
 
 /** The files that tell Claude in the user's project what to do and what it may do. */
-export const MANAGEMENT_FILES: WorkflowFile[] = ['Instruction.md', 'claude-permissions.json'].map(
+export const MANAGEMENT_FILES: WorkflowFile[] = ['Instruction.md', 'Documentation.md', 'claude-permissions.json'].map(
   (name) => ({ template: name, path: `ProjectManagement/${name}` }),
 );
 export const CLAUDE_FILES: WorkflowFile[] = [

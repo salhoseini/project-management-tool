@@ -73,6 +73,15 @@ export interface OutdatedFile {
   template: string;
 }
 
+/** A page of the project's documentation in Docs/architecture. */
+export interface DocumentationPage {
+  /** Relative to that folder, with forward slashes. */
+  file: string;
+  title: string;
+  /** Markdown. */
+  content: string;
+}
+
 export interface BoardMove {
   to: 'In_Progress' | 'Done';
   /** What needs to change. Required when moving a card back from Testing. */

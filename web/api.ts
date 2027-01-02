@@ -1,4 +1,4 @@
-import type { BoardMove, BoardTicket, BoardTicketDetails, NewProject, NewTicket, OutdatedFile, Project, Ticket, TicketDetails, TicketEdit } from '../shared/types.ts';
+import type { BoardMove, BoardTicket, BoardTicketDetails, DocumentationPage, NewProject, NewTicket, OutdatedFile, Project, Ticket, TicketDetails, TicketEdit } from '../shared/types.ts';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
@@ -43,6 +43,12 @@ export const stopClaude = (projectId: string, name: string) =>
 
 export const fetchOutdatedFiles = (projectId: string) =>
   request<OutdatedFile[]>(`/api/projects/${projectId}/outdated-files`);
+
+/** With a feature, as its branch has it. Otherwise from the baseline. */
+export const fetchDocumentation = (projectId: string, feature: string | null) =>
+  request<DocumentationPage[]>(
+    `/api/projects/${projectId}/documentation${feature ? `?feature=${encodeURIComponent(feature)}` : ''}`,
+  );
 
 export const createTicket = (projectId: string, ticket: NewTicket) =>
   send<Ticket>('POST', `/api/projects/${projectId}/backlog`, ticket);

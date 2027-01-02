@@ -1,9 +1,11 @@
 import { type FormEvent, useCallback, useState } from 'react';
+import { splitReport } from '../shared/documentation.ts';
 import type { BoardMove, BoardTicket, Project } from '../shared/types.ts';
 import { ActionButton } from './ActionButton.tsx';
 import { fetchCard, moveCard, removeFromBoard, replyToClaude, stopClaude } from './api.ts';
+import { Markdown } from './Markdown.tsx';
 import { MoveDialog } from './MoveDialog.tsx';
-import { showBoard } from './route.ts';
+import { documentationUrl, showBoard } from './route.ts';
 import { TicketWindow } from './TicketWindow.tsx';
 import { usePolling } from './usePolling.ts';
 
@@ -33,6 +35,18 @@ export function CardWindow({ project, name }: { project: Project; name: string }
 
   function renderTicket() {
     if (!ticket) return error ? <p className="error" role="alert">{error}</p> : <p className="muted">Loading…</p>;
+    const isFinished = ticket.stage === 'Testing' || ticket.stage === 'Done';
+    const { plan, report } = isFinished ? splitReport(ticket.body) : { plan: ticket.body, report: '' };
+    const renderMarkdown = (content: string) => (
+      <div className="box">
+        <Markdown
+          content={content}
+          folder={`ProjectManagement/Features/Done/${name}/`}
+          // Until it is merged, only the feature's own branch has its changes to the documentation.
+          pageUrl={(page) => documentationUrl(project.id, page, ticket.stage === 'Testing' ? name : null)}
+        />
+      </div>
+    );
     return (
       <article className="ticket">
         <div className="stack">
@@ -79,11 +93,12 @@ export function CardWindow({ project, name }: { project: Project; name: string }
               <button type="button" onClick={() => setMoving('In_Progress')}>Send back</button>
             </div>
           )}
+          {report && renderMarkdown(report)}
           <section className="field">
             <h3>Description</h3>
             <p className="box prewrap">{ticket.description}</p>
           </section>
-          {ticket.body && <p className="box prewrap">{ticket.body}</p>}
+          {plan && renderMarkdown(plan)}
         </div>
         <aside className="ticket-side">
           <div className="field">
